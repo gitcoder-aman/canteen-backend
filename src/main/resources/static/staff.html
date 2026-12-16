@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Portal - Campus Canteen</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-light">
+
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="staff.html">
+                <span class="fs-4">🍳</span>
+                <div>
+                    <div>Campus Canteen</div>
+                    <small class="text-warning d-block" style="font-size: 0.72rem; letter-spacing: 0.5px;">CANTEEN STAFF ORDER & KITCHEN PORTAL</small>
+                </div>
+            </a>
+
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a href="index.html" class="btn btn-outline-light btn-sm">🏠 Switch Portal</a>
+                <div id="staff-user-badge"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="container my-4">
+
+        <!-- ============================================== -->
+        <!-- DEDICATED STAFF SIGN IN BOX                    -->
+        <!-- ============================================== -->
+        <div id="staff-auth-box" class="card shadow-sm border-0 mb-4 mx-auto" style="max-width: 520px;">
+            <div class="card-header bg-white border-0 pt-4 pb-0 text-center">
+                <div class="d-inline-flex p-3 bg-warning-subtle text-warning-emphasis rounded-circle mb-2 fs-3">
+                    🍳
+                </div>
+                <h3 class="fw-bold text-dark mb-1">Canteen Staff Sign In</h3>
+                <p class="text-muted small">Sign in with your staff credentials to manage your counter's live order queue, item stock, and pickup handoffs.</p>
+            </div>
+
+            <div class="card-body p-4">
+                <form id="staff-login-form" onsubmit="handleStaffLogin(event)">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Staff Email Address</label>
+                        <input type="email" id="staff-login-email" class="form-control" placeholder="e.g. staff.south@canteen.edu" value="staff.south@canteen.edu" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Password</label>
+                        <input type="password" id="staff-login-password" class="form-control" placeholder="••••••••" value="Staff@123" required>
+                    </div>
+                    <button type="submit" class="btn btn-warning w-100 py-2 fw-bold text-dark">Sign In to Staff Console</button>
+
+                    <!-- Quick 1-Click Demo Fill for Counters -->
+                    <div class="mt-3 p-3 bg-light rounded border border-dashed small">
+                        <span class="text-muted fw-bold d-block mb-2">⚡ Quick 1-Click Counter Staff Login:</span>
+                        <div class="d-flex flex-column gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary text-start" onclick="quickFillStaff('staff.south@canteen.edu', 'Staff@123')">
+                                🍛 <b>South Indian Counter</b> (staff.south@canteen.edu)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary text-start" onclick="quickFillStaff('staff.chinese@canteen.edu', 'Staff@123')">
+                                🍜 <b>Chinese Counter</b> (staff.chinese@canteen.edu)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary text-start" onclick="quickFillStaff('staff.beverages@canteen.edu', 'Staff@123')">
+                                ☕ <b>Beverages & Snacks Counter</b> (staff.beverages@canteen.edu)
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- STAFF PORTAL CONTENT (Visible after login)      -->
+        <!-- ============================================== -->
+        <div id="staff-portal-content" style="display: none;">
+            
+            <!-- Counter Banner -->
+            <div class="card bg-dark text-white border-0 shadow-sm mb-4">
+                <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <span class="badge bg-warning text-dark px-2 py-1 mb-2 fw-bold">STAFF WORKSPACE</span>
+                        <h2 class="h3 fw-bold mb-1" id="staff-counter-heading">Assigned Counter</h2>
+                        <p class="text-white-50 mb-0 small">Real-time order processing, inventory levels, and pickup slot synchronization.</p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-light btn-sm fw-bold" onclick="loadStaffQueue()">🔄 Refresh Queue</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Role Section Navigation Tabs -->
+            <div class="d-flex gap-2 mb-4 pb-2 border-bottom">
+                <button class="btn btn-outline-primary staff-nav-btn active fw-bold px-4" data-tab="queue" onclick="switchStaffTab('queue')">
+                    📋 Live Order Queue
+                </button>
+                <button class="btn btn-outline-primary staff-nav-btn fw-bold px-4" data-tab="stock" onclick="switchStaffTab('stock')">
+                    📦 Stock & Item Availability
+                </button>
+                <button class="btn btn-outline-primary staff-nav-btn fw-bold px-4" data-tab="stats" onclick="switchStaffTab('stats')">
+                    📊 Counter Statistics
+                </button>
+            </div>
+
+            <!-- 1. LIVE ORDER QUEUE TAB -->
+            <div id="staff-section-queue">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Active Counter Orders</h5>
+                    <small class="text-muted">Workflow: <b>PLACED</b> ➔ <b>ACCEPTED</b> ➔ <b>PREPARING</b> ➔ <b>READY</b> ➔ <b>COLLECTED</b></small>
+                </div>
+                <div id="staff-queue-cards">
+                    <!-- Loaded dynamically via staff.js loadStaffQueue() -->
+                </div>
+            </div>
+
+            <!-- 2. STOCK & ITEM AVAILABILITY TAB -->
+            <div id="staff-section-stock" style="display: none;">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0">Menu Stock & Real-Time Availability</h5>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="loadStaffStock()">🔄 Refresh List</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="min-width: 200px;">Item & Category</th>
+                                        <th>Base Price</th>
+                                        <th style="min-width: 220px;">Current Stock</th>
+                                        <th>Quick Availability Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="staff-stock-table-body">
+                                    <!-- Loaded dynamically via staff.js loadStaffStock() -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. COUNTER STATISTICS TAB -->
+            <div id="staff-section-stats" style="display: none;">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Counter Name</small>
+                            <h3 class="fw-bold text-dark mt-1 mb-0" id="stat-counter-name">-</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Today's Revenue</small>
+                            <h3 class="fw-bold text-success mt-1 mb-0" id="stat-today-revenue">₹0.00</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Total Lifetime Revenue</small>
+                            <h3 class="fw-bold text-primary mt-1 mb-0" id="stat-total-revenue">₹0.00</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <div class="card border-0 shadow-sm bg-white p-3 text-center">
+                            <span class="text-muted small">Total Orders</span>
+                            <h2 class="fw-bold text-dark mt-1 mb-0" id="stat-total-orders">0</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-0 shadow-sm bg-white p-3 text-center">
+                            <span class="text-muted small">Active Orders</span>
+                            <h2 class="fw-bold text-warning mt-1 mb-0" id="stat-active-orders">0</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-0 shadow-sm bg-white p-3 text-center">
+                            <span class="text-muted small">Completed Orders</span>
+                            <h2 class="fw-bold text-success mt-1 mb-0" id="stat-completed-orders">0</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-0 shadow-sm bg-white p-3 text-center">
+                            <span class="text-muted small">Total Units Sold</span>
+                            <h2 class="fw-bold text-primary mt-1 mb-0" id="stat-total-units-sold">0</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top 5 Quick Overview -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0">🔥 Top Selling Items Quick Overview</h6>
+                        <span class="badge bg-light text-muted border" id="stat-unique-dishes-badge">0 Dishes Sold</span>
+                    </div>
+                    <div class="card-body p-3" id="stat-top-selling-items">
+                        <!-- Loaded dynamically via loadStaffStats() -->
+                    </div>
+                </div>
+
+                <!-- Detailed Sold Menu Items Table -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <h5 class="fw-bold mb-1">📋 Detailed Sold Menu Performance & Analytics</h5>
+                                <small class="text-muted">Item-by-item breakdown of quantity sold, revenue generated, and live inventory</small>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <input type="text" id="stat-menu-search" class="form-control form-control-sm" placeholder="🔍 Search menu item..." oninput="filterSoldMenuTable()" style="width: 180px;">
+                                <select id="stat-menu-filter" class="form-select form-select-sm" onchange="filterSoldMenuTable()" style="width: 170px;">
+                                    <option value="sold-only">✓ Sold Items Only</option>
+                                    <option value="all">All Counter Items</option>
+                                    <option value="today-only">Sold Today Only</option>
+                                </select>
+                                <select id="stat-menu-sort" class="form-select form-select-sm" onchange="filterSoldMenuTable()" style="width: 170px;">
+                                    <option value="sold-desc">Highest Sold (Qty)</option>
+                                    <option value="rev-desc">Highest Revenue (₹)</option>
+                                    <option value="name-asc">Item Name (A-Z)</option>
+                                    <option value="price-desc">Price (High to Low)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr class="small text-uppercase text-secondary">
+                                        <th style="width: 40px;" class="ps-3">#</th>
+                                        <th>Dish / Menu Item</th>
+                                        <th>Category</th>
+                                        <th>Price</th>
+                                        <th class="text-center">Units Sold</th>
+                                        <th class="text-center">Today Sold</th>
+                                        <th class="text-end">Total Revenue</th>
+                                        <th class="text-center pe-3">Stock</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stat-sold-menu-tbody">
+                                    <!-- Populated dynamically via renderSoldMenuTable() -->
+                                </tbody>
+                                <tfoot class="table-light fw-bold" id="stat-sold-menu-tfoot">
+                                    <!-- Dynamic Totals Summary -->
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1080;"></div>
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/staff.js"></script>
+</body>
+</html>

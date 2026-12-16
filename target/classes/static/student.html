@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Portal - Campus Canteen</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-light">
+
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="student.html">
+                <span class="fs-4">🍲</span>
+                <div>
+                    <div>Campus Canteen</div>
+                    <small class="text-warning d-block" style="font-size: 0.72rem; letter-spacing: 0.5px;">STUDENT PRE-ORDER PORTAL</small>
+                </div>
+            </a>
+
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a href="index.html" class="btn btn-outline-light btn-sm">🏠 Switch Portal</a>
+                <button class="btn btn-outline-warning btn-sm" onclick="openMyOrdersModal()">📦 My Orders</button>
+                <div id="student-user-pill"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="container my-4">
+
+        <!-- ============================================== -->
+        <!-- DEDICATED STUDENT SIGN IN / SIGN UP BOX       -->
+        <!-- ============================================== -->
+        <div id="student-auth-box" class="card shadow-sm border-0 mb-4 mx-auto" style="max-width: 540px;">
+            <div class="card-header bg-white border-0 pt-4 pb-0 text-center">
+                <h3 class="fw-bold text-dark mb-1">Student Account Access</h3>
+                <p class="text-muted small">Sign in or register to browse the menu, select pickup slots, and pre-order food.</p>
+                <div class="btn-group w-100 mt-2" role="group">
+                    <button id="tab-btn-login" class="btn btn-outline-primary active py-2 fw-semibold" onclick="switchAuthTab('login')">Sign In</button>
+                    <button id="tab-btn-register" class="btn btn-outline-primary py-2 fw-semibold" onclick="switchAuthTab('register')">New Student Sign Up</button>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <!-- Sign In Form -->
+                <form id="student-login-form" onsubmit="handleStudentLogin(event)">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">University Email</label>
+                        <input type="email" id="student-login-email" class="form-control" placeholder="e.g. aman@uohyd.ac.in" value="aman@uohyd.ac.in" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Password</label>
+                        <input type="password" id="student-login-password" class="form-control" placeholder="••••••••" value="Student@123" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">Sign In to Order Food</button>
+
+                    <!-- Quick 1-Click Demo Fill -->
+                    <div class="mt-3 p-3 bg-light rounded border border-dashed small">
+                        <span class="text-muted fw-bold d-block mb-1">⚡ Quick Demo Student Accounts:</span>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="quickFillStudent('aman@uohyd.ac.in', 'Student@123')">
+                                🎓 Aman Kumar (25MCMC20)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="quickFillStudent('rajanikanth@uohyd.ac.in', 'Student@123')">
+                                🎓 S. Rajanikanth (25MCMC19)
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Sign Up Form (PB-01 / UC-01) -->
+                <form id="student-register-form" style="display: none;" onsubmit="handleStudentRegister(event)">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Full Student Name</label>
+                        <input type="text" id="student-reg-name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">University Email Address</label>
+                        <input type="email" id="student-reg-email" class="form-control" placeholder="e.g. rahul@uohyd.ac.in" required>
+                        <small class="text-muted">Must be a valid email address.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Create Password</label>
+                        <input type="password" id="student-reg-password" class="form-control" placeholder="Minimum 6 characters" minlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold">Create Student Account</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- STUDENT ORDERING PORTAL CONTENT                -->
+        <!-- ============================================== -->
+        <div id="student-portal-content">
+            <!-- Hero Banner -->
+            <div class="hero mb-4">
+                <div class="hero-content">
+                    <h1>Skip the Canteen Queue, Pre-order with Ease!</h1>
+                    <p>
+                        Choose your favorite food, pick your preferred campus pickup time slot, pay securely via Stripe, 
+                        and track preparation in real-time. Pick up your meal when it's hot and ready!
+                    </p>
+                    <div class="hero-badges">
+                        <span class="hero-pill">⚡ Fixed-Capacity Slot Booking</span>
+                        <span class="hero-pill">💳 Stripe Online Payment</span>
+                        <span class="hero-pill">🔔 Real-Time Order Stepper</span>
+                        <span class="hero-pill">📍 4 Canteen Counters</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Controls -->
+            <div class="filter-bar mb-4">
+                <div class="category-pills" id="category-pills-container">
+                    <!-- Injected by JS -->
+                </div>
+                <div class="counter-filter mt-2">
+                    <label for="counter-filter-select" class="fw-semibold text-secondary small">Filter by Counter:</label>
+                    <select id="counter-filter-select" class="form-select form-select-sm" style="max-width: 260px;" onchange="filterCounter(this.value)">
+                        <option value="">All Canteen Counters</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Food Menu Grid -->
+            <div class="row" id="menu-items-grid">
+                <!-- Injected by JS -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Floating Cart Button -->
+    <button class="floating-cart-btn" onclick="openCartDrawer()">
+        🛒 View Cart
+        <span class="cart-count-badge" id="cart-floating-count">0</span>
+    </button>
+
+    <!-- Cart Slide-over Drawer -->
+    <div class="drawer-backdrop" id="cart-drawer-backdrop" onclick="closeCartDrawer()"></div>
+    <div class="cart-drawer" id="cart-drawer">
+        <div class="drawer-header">
+            <h3 class="mb-0 fw-bold">Your Food Cart</h3>
+            <button class="close-btn" onclick="closeCartDrawer()">✕</button>
+        </div>
+
+        <div class="drawer-body">
+            <div id="cart-drawer-items">
+                <!-- Cart items injected by JS -->
+            </div>
+
+            <!-- Pickup Slot Selection (PB-06 / UC-04) -->
+            <div class="slot-section">
+                <h4 class="fw-bold fs-6 mb-1 text-dark">Select Campus Pickup Slot</h4>
+                <p class="small text-muted mb-2">Each slot has limited kitchen preparation capacity.</p>
+                <div class="slot-grid" id="slot-picker-container">
+                    <!-- Slots injected by JS -->
+                </div>
+            </div>
+        </div>
+
+        <div class="drawer-footer">
+            <div class="drawer-total">
+                <span>Total Amount:</span>
+                <span id="cart-drawer-total-amount">₹0.00</span>
+            </div>
+            <button class="btn btn-primary w-100 py-2 fw-bold" onclick="proceedToCheckout()">
+                Proceed to Stripe Checkout →
+            </button>
+        </div>
+    </div>
+
+    <!-- Stripe Online Checkout Modal (PB-08 / UC-05) -->
+    <div class="modal-backdrop" id="payment-modal-backdrop" onclick="if(event.target === this) closePaymentModal()">
+        <div class="modal-card" id="payment-modal">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fs-4">💳</span>
+                    <div>
+                        <h4 class="mb-0 fw-bold">Stripe Online Checkout</h4>
+                        <small class="text-muted">Secure Card Payment via Stripe</small>
+                    </div>
+                </div>
+                <button class="close-btn" onclick="closePaymentModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center mb-3 p-3 bg-light rounded border">
+                    <div>
+                        <span class="small text-muted d-block">Reserved Pickup Slot:</span>
+                        <strong id="pay-modal-slot" class="text-dark">Slot</strong>
+                    </div>
+                    <div class="text-end">
+                        <span class="small text-muted d-block">Amount Due:</span>
+                        <h3 id="pay-modal-amount" class="text-primary fw-bold mb-0">₹0.00</h3>
+                    </div>
+                </div>
+
+                <div class="stripe-box p-3 border rounded mb-3 bg-white shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small text-secondary">💳 Card Details</span>
+                        <span class="badge bg-primary text-white">STRIPE LIVE TEST MODE</span>
+                    </div>
+                    <div class="mb-2">
+                        <label class="small text-muted fw-semibold">Card Number</label>
+                        <input type="text" class="form-control form-control-sm" value="4242 •••• •••• 4242" readonly style="font-family: monospace; letter-spacing: 1px;">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="small text-muted fw-semibold">Expires</label>
+                            <input type="text" class="form-control form-control-sm" value="12/28" readonly style="font-family: monospace;">
+                        </div>
+                        <div class="col-6">
+                            <label class="small text-muted fw-semibold">CVC</label>
+                            <input type="text" class="form-control form-control-sm" value="123" readonly style="font-family: monospace;">
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        🔒 Secured by Stripe API (Secret Key: <code>sk_test_...Kv05X</code>)
+                    </div>
+                </div>
+
+                <!-- Demonstration Scenario Toggle (UC-05 A-2) -->
+                <div class="p-3 bg-light rounded border small">
+                    <div class="fw-bold text-dark mb-2">🧪 Test Simulation Mode:</div>
+                    <div class="d-flex flex-column gap-2">
+                        <label class="d-flex align-items-center gap-2 cursor-pointer mb-0">
+                            <input type="radio" name="sim_payment" value="success" checked> 
+                            <span class="text-success fw-bold">✓ Success: Confirm order & charge test card</span>
+                        </label>
+                        <label class="d-flex align-items-center gap-2 cursor-pointer mb-0">
+                            <input type="radio" name="sim_payment" value="failure"> 
+                            <span class="text-danger fw-bold">✕ Decline: Simulate card decline (release reserved slot)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closePaymentModal()">Cancel</button>
+                <button class="btn btn-primary fw-bold px-4" id="pay-confirm-btn" onclick="submitPayment()">
+                    <span id="pay-btn-label">Pay via Stripe</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Order Tracking Modal (PB-09 / UC-06) -->
+    <div class="modal-backdrop" id="tracking-modal-backdrop" onclick="if(event.target === this) closeTrackingModal()">
+        <div class="modal-card" id="tracking-modal">
+            <div class="modal-header">
+                <h4 class="mb-0 fw-bold">🔔 Live Order Tracking</h4>
+                <button class="close-btn" onclick="closeTrackingModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <div>
+                        <span class="small text-muted d-block">Order Reference:</span>
+                        <h4 id="track-order-number" class="text-dark fw-bold mb-0">ORD-XXXX</h4>
+                        <span id="track-order-slot" class="text-primary small fw-semibold">Pickup Slot</span>
+                    </div>
+                    <div class="text-end">
+                        <span class="small text-muted d-block">Amount Paid:</span>
+                        <h4 id="track-order-total" class="text-success fw-bold mb-0">₹0.00</h4>
+                    </div>
+                </div>
+
+                <!-- Stepper Progress Bar -->
+                <div class="order-stepper">
+                    <div class="stepper-progress" id="stepper-progress-bar" style="width: 0%;"></div>
+
+                    <div class="step-node active" data-step="PLACED">
+                        <div class="step-circle">1</div>
+                        <span class="step-label">Placed</span>
+                    </div>
+                    <div class="step-node" data-step="ACCEPTED">
+                        <div class="step-circle">2</div>
+                        <span class="step-label">Accepted</span>
+                    </div>
+                    <div class="step-node" data-step="PREPARING">
+                        <div class="step-circle">3</div>
+                        <span class="step-label">Preparing</span>
+                    </div>
+                    <div class="step-node" data-step="READY">
+                        <div class="step-circle">4</div>
+                        <span class="step-label">Ready</span>
+                    </div>
+                    <div class="step-node" data-step="COLLECTED">
+                        <div class="step-circle">5</div>
+                        <span class="step-label">Collected</span>
+                    </div>
+                </div>
+
+                <!-- Live Status Alert -->
+                <div id="track-status-message" class="text-center mt-3"></div>
+
+                <!-- Ordered Items List -->
+                <div class="mt-3">
+                    <h6 class="text-muted small text-uppercase mb-2">Order Summary:</h6>
+                    <div id="track-order-items"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeTrackingModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Food Item Detail Modal (User clicks food image to view detailed info) -->
+    <div class="modal-backdrop" id="food-detail-backdrop" onclick="if(event.target === this) closeFoodDetailModal()">
+        <div class="modal-card" id="food-detail-modal" style="max-width: 580px; overflow: hidden;">
+            <div class="position-relative" style="height: 240px; background: #e2e8f0; overflow: hidden;">
+                <img id="detail-food-img" src="" alt="Food" style="width: 100%; height: 100%; object-fit: cover;">
+                <button class="btn btn-dark btn-sm rounded-circle position-absolute top-0 end-0 m-3 shadow" onclick="closeFoodDetailModal()" style="width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: bold;">✕</button>
+                <div class="position-absolute bottom-0 start-0 m-3">
+                    <span id="detail-food-tag" class="badge bg-success shadow-sm px-3 py-1 fw-bold fs-6">Available</span>
+                </div>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+                    <div>
+                        <h3 id="detail-food-title" class="fw-bold text-dark mb-1">Item Name</h3>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <span id="detail-food-counter" class="badge badge-counter">📍 South Indian Counter</span>
+                            <span id="detail-food-category" class="badge badge-category">🏷️ Breakfast</span>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div class="small text-muted">Price</div>
+                        <h2 id="detail-food-price" class="fw-bold text-primary mb-0">₹0.00</h2>
+                    </div>
+                </div>
+
+                <div class="my-3 py-3 border-top border-bottom">
+                    <h6 class="small fw-bold text-uppercase text-secondary mb-2">Description & Culinary Highlights:</h6>
+                    <p id="detail-food-desc" class="text-secondary small mb-0" style="line-height: 1.6;">-</p>
+                </div>
+
+                <div class="row g-2 text-center mb-4">
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-light border">
+                            <small class="text-muted d-block" style="font-size: 0.72rem; font-weight: 700;">PREPARATION</small>
+                            <span class="fw-bold text-dark small">⏱️ 10-15 Min</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-light border">
+                            <small class="text-muted d-block" style="font-size: 0.72rem; font-weight: 700;">DIETARY</small>
+                            <span class="fw-bold text-success small">🌿 Fresh Made</span>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded bg-light border">
+                            <small class="text-muted d-block" style="font-size: 0.72rem; font-weight: 700;">STOCK LEVEL</small>
+                            <span id="detail-food-stock" class="fw-bold text-dark small">In Stock</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+                    <div id="detail-food-action">
+                        <!-- Dynamic Add to Cart or Stepper -->
+                    </div>
+                    <button class="btn btn-outline-secondary" onclick="closeFoodDetailModal(); openCartDrawer();">
+                        🛒 View Cart & Slots
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Orders Modal -->
+    <div class="modal-backdrop" id="my-orders-backdrop" onclick="if(event.target === this) closeMyOrdersModal()">
+        <div class="modal-card" id="my-orders-modal">
+            <div class="modal-header">
+                <h4 class="mb-0 fw-bold">📦 My Order History</h4>
+                <button class="close-btn" onclick="closeMyOrdersModal()">✕</button>
+            </div>
+            <div class="modal-body" id="my-orders-list" style="max-height: 400px; overflow-y: auto;"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeMyOrdersModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Bootstrap 5 JS Bundle & App Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/student.js"></script>
+</body>
+</html>

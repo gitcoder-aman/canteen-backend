@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Console - Campus Canteen</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-light">
+
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="admin.html">
+                <span class="fs-4">🛡️</span>
+                <div>
+                    <div>Campus Canteen</div>
+                    <small class="text-danger d-block" style="font-size: 0.72rem; letter-spacing: 0.5px;">ADMINISTRATION & ANALYTICS CONSOLE</small>
+                </div>
+            </a>
+
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a href="index.html" class="btn btn-outline-light btn-sm">🏠 Switch Portal</a>
+                <div id="admin-user-badge"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="container-fluid px-4 my-4">
+
+        <!-- ============================================== -->
+        <!-- DEDICATED ADMIN SIGN IN BOX                    -->
+        <!-- ============================================== -->
+        <div id="admin-auth-box" class="card shadow-sm border-0 mb-4 mx-auto" style="max-width: 520px;">
+            <div class="card-header bg-white border-0 pt-4 pb-0 text-center">
+                <div class="d-inline-flex p-3 bg-danger-subtle text-danger rounded-circle mb-2 fs-3">
+                    🛡️
+                </div>
+                <h3 class="fw-bold text-dark mb-1">Administrator Sign In</h3>
+                <p class="text-muted small">Restricted access for canteen managers. Configure pickup slots, menu items, counters, and view financial reports.</p>
+            </div>
+
+            <div class="card-body p-4">
+                <form id="admin-login-form" onsubmit="handleAdminLogin(event)">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Administrator Email</label>
+                        <input type="email" id="admin-login-email" class="form-control" placeholder="e.g. admin@canteen.edu" value="admin@canteen.edu" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Password</label>
+                        <input type="password" id="admin-login-password" class="form-control" placeholder="••••••••" value="Admin@123" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100 py-2 fw-bold">Sign In to Admin Console</button>
+
+                    <!-- Quick 1-Click Demo Fill -->
+                    <div class="mt-3 p-3 bg-light rounded border border-dashed small">
+                        <span class="text-muted fw-bold d-block mb-1">⚡ Quick Administrator Login:</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger w-100 text-start" onclick="quickFillAdmin('admin@canteen.edu', 'Admin@123')">
+                            🛡️ <b>Head Admin</b> (admin@canteen.edu)
+                        </button>
+                    </div>
+                    <div class="alert alert-info py-2 px-3 small mt-3 mb-0">
+                        🔒 <b>Security Policy (SRS PB-01):</b> Admin accounts are strictly protected and cannot be self-registered via the public student signup.
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- ADMIN CONSOLE CONTENT (Visible after login)    -->
+        <!-- ============================================== -->
+        <div id="admin-portal-content" style="display: none;">
+
+            <!-- Admin Banner -->
+            <div class="card bg-dark text-white border-0 shadow-sm mb-4">
+                <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <span class="badge bg-danger px-2 py-1 mb-2 fw-bold">SYSTEM ADMIN CONSOLE</span>
+                        <h2 class="h3 fw-bold mb-1">Central Canteen Operations & Control</h2>
+                        <p class="text-white-50 mb-0 small">Enforce queue slot capacities, manage inventory catalogs, and analyze revenue streams.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Role Section Navigation Tabs -->
+            <div class="d-flex gap-2 mb-4 pb-2 border-bottom flex-wrap">
+                <button class="btn btn-outline-danger admin-nav-btn active fw-bold px-4" data-tab="slots" onclick="switchAdminTab('slots')">
+                    ⏰ Pickup Slots
+                </button>
+                <button class="btn btn-outline-danger admin-nav-btn fw-bold px-4" data-tab="menu" onclick="switchAdminTab('menu')">
+                    🍽️ Menu Management
+                </button>
+                <button class="btn btn-outline-danger admin-nav-btn fw-bold px-4" data-tab="counters" onclick="switchAdminTab('counters')">
+                    🏢 Counters & Categories
+                </button>
+                <button class="btn btn-outline-danger admin-nav-btn fw-bold px-4" data-tab="reports" onclick="switchAdminTab('reports')">
+                    📈 Sales Reports & Analytics
+                </button>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- 1. PICKUP SLOTS TAB (PB-06, PB-17)            -->
+            <!-- ============================================== -->
+            <div id="admin-section-slots">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="fw-bold mb-0">Pickup Slots & Congestion Control</h5>
+                            <small class="text-muted">Set concurrent order ceilings to eliminate canteen crowds during peak hours.</small>
+                        </div>
+                        <button class="btn btn-danger btn-sm fw-bold" onclick="openAddSlotModal()">+ Add New Slot</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Slot Window</th>
+                                        <th>Time Interval</th>
+                                        <th>Active Utilization</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-slots-table-body">
+                                    <!-- Loaded dynamically via loadAdminSlots() -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- 2. MENU MANAGEMENT TAB (PB-16)                 -->
+            <!-- ============================================== -->
+            <div id="admin-section-menu" style="display: none;">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="fw-bold mb-0">Menu Catalog Management</h5>
+                            <small class="text-muted">Items ordered in the past are automatically soft-deactivated to preserve sales integrity.</small>
+                        </div>
+                        <button class="btn btn-danger btn-sm fw-bold" onclick="openAddMenuItemModal()">+ Add New Menu Item</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="min-width: 220px;">Item Details</th>
+                                        <th>Counter</th>
+                                        <th>Category</th>
+                                        <th>Price</th>
+                                        <th>Inventory</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-menu-table-body">
+                                    <!-- Loaded dynamically via loadAdminMenu() -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- 3. COUNTERS & CATEGORIES TAB (PB-15)           -->
+            <!-- ============================================== -->
+            <div id="admin-section-counters" style="display: none;">
+                <div class="row g-4">
+                    <!-- Counters Column -->
+                    <div class="col-lg-6">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0">🍽️ Canteen Counters</h6>
+                                <button class="btn btn-sm btn-outline-danger fw-semibold" onclick="openAddCounterModal()">+ Add Counter</button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Counter Name</th>
+                                                <th>Description</th>
+                                                <th>Status</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-counters-table-body">
+                                            <!-- Loaded dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Categories Column -->
+                    <div class="col-lg-6">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0">🏷️ Food Categories</h6>
+                                <button class="btn btn-sm btn-outline-danger fw-semibold" onclick="openAddCategoryModal()">+ Add Category</button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Category Name</th>
+                                                <th>Description</th>
+                                                <th>Status</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-categories-table-body">
+                                            <!-- Loaded dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- 4. SALES REPORTS & ANALYTICS TAB (PB-18/UC-11) -->
+            <!-- ============================================== -->
+            <div id="admin-section-reports" style="display: none;">
+                
+                <!-- Filter Bar -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-body p-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-muted mb-1">Start Date</label>
+                                <input type="date" id="report-filter-start" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-muted mb-1">End Date</label>
+                                <input type="date" id="report-filter-end" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold text-muted mb-1">Filter Counter</label>
+                                <select id="report-filter-counter" class="form-select form-select-sm">
+                                    <option value="">All Counters</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold text-muted mb-1">Filter Category</label>
+                                <select id="report-filter-category" class="form-select form-select-sm">
+                                    <option value="">All Categories</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex gap-1">
+                                <button class="btn btn-danger btn-sm w-100 fw-bold" onclick="loadAdminReports()">Filter</button>
+                                <button class="btn btn-outline-secondary btn-sm" onclick="resetReportFilters()">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Gross Revenue</small>
+                            <h2 class="fw-bold text-success mt-1 mb-0" id="report-total-revenue">₹0.00</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Total Completed Orders</small>
+                            <h2 class="fw-bold text-primary mt-1 mb-0" id="report-total-orders">0</h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm bg-white p-3">
+                            <small class="text-muted fw-bold text-uppercase">Average Order Value (AOV)</small>
+                            <h2 class="fw-bold text-dark mt-1 mb-0" id="report-avg-order-value">₹0.00</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Breakdown Tables -->
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-4">
+                        <div class="card shadow-sm border-0 h-100">
+                            <div class="card-header bg-white py-3">
+                                <h6 class="fw-bold mb-0">📍 Revenue by Counter</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-hover mb-0">
+                                    <tbody id="report-counter-breakdown-tbody">
+                                        <!-- Loaded dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card shadow-sm border-0 h-100">
+                            <div class="card-header bg-white py-3">
+                                <h6 class="fw-bold mb-0">🏷️ Revenue by Category</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <table class="table table-sm table-hover mb-0">
+                                    <tbody id="report-category-breakdown-tbody">
+                                        <!-- Loaded dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="card shadow-sm border-0 h-100">
+                            <div class="card-header bg-white py-3">
+                                <h6 class="fw-bold mb-0">🔥 Top 5 Best-Selling Items</h6>
+                            </div>
+                            <div class="card-body p-3" id="report-top-items-container">
+                                <!-- Loaded dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Orders Log Table -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3">
+                        <h6 class="fw-bold mb-0">📋 Filtered Order Transaction Records</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Order #</th>
+                                        <th>Student</th>
+                                        <th>Slot</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Payment</th>
+                                        <th>Timestamp</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-orders-table-body">
+                                    <!-- Loaded dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- ============================================== -->
+    <!-- MODALS                                         -->
+    <!-- ============================================== -->
+
+    <!-- Slot Modal -->
+    <div class="modal fade" id="slotModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form onsubmit="handleSaveSlot(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="slot-modal-title">Add Pickup Slot</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Slot Name</label>
+                            <input type="text" id="slot-name" class="form-control" placeholder="e.g. Lunch Wave 1 (12:00 - 12:30)" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Start Time (24h)</label>
+                                <input type="time" id="slot-start-time" class="form-control" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">End Time (24h)</label>
+                                <input type="time" id="slot-end-time" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Max Order Capacity (Congestion Cap)</label>
+                            <input type="number" id="slot-capacity" class="form-control" min="1" max="500" value="20" required>
+                            <small class="text-muted">Orders beyond this cap are blocked to prevent queues.</small>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="slot-active" checked>
+                            <label class="form-check-label small fw-bold" for="slot-active">Active and Available for Pre-orders</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger fw-bold">Save Slot</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Item Modal -->
+    <div class="modal fade" id="menuItemModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form onsubmit="handleSaveMenuItem(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="menu-item-modal-title">Add Menu Item</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Item Name</label>
+                            <input type="text" id="menu-item-name" class="form-control" placeholder="e.g. Masala Dosa" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Description</label>
+                            <textarea id="menu-item-desc" class="form-control" rows="2" placeholder="Ingredients and details"></textarea>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Counter</label>
+                                <select id="menu-item-counter" class="form-select" required></select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Category</label>
+                                <select id="menu-item-category" class="form-select" required></select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Price (₹)</label>
+                                <input type="number" step="0.5" id="menu-item-price" class="form-control" min="1" placeholder="50.00" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold">Stock Quantity</label>
+                                <input type="number" id="menu-item-stock" class="form-control" min="0" value="50" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Image URL (Optional)</label>
+                            <input type="url" id="menu-item-image" class="form-control" placeholder="https://images.unsplash.com/...">
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="menu-item-active" checked>
+                                    <label class="form-check-label small fw-bold" for="menu-item-active">Active in System</label>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="menu-item-available" checked>
+                                    <label class="form-check-label small fw-bold" for="menu-item-available">Available to Order</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger fw-bold">Save Menu Item</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Counter Modal -->
+    <div class="modal fade" id="counterModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form onsubmit="handleSaveCounter(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Add Canteen Counter</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Counter Name</label>
+                            <input type="text" id="counter-name" class="form-control" placeholder="e.g. Bakery & Pastry Counter" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Description</label>
+                            <input type="text" id="counter-desc" class="form-control" placeholder="Location or specialties">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger fw-bold">Save Counter</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div class="modal fade" id="categoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form onsubmit="handleSaveCategory(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Add Food Category</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Category Name</label>
+                            <input type="text" id="category-name" class="form-control" placeholder="e.g. Desserts & Ice Cream" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Description</label>
+                            <input type="text" id="category-desc" class="form-control" placeholder="Brief category description">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger fw-bold">Save Category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1080;"></div>
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+com\campus\canteen\service\PickupSlotServiceTest.class
+com\campus\canteen\service\PaymentServiceTest.class
+com\campus\canteen\controller\PublicMenuControllerIntegrationTest.class
+com\campus\canteen\service\OrderServiceTest.class
+com\campus\canteen\controller\AuthControllerIntegrationTest.class
+com\campus\canteen\controller\SecurityRoleAccessIntegrationTest.class
+com\campus\canteen\service\MenuServiceTest.class
+com\campus\canteen\service\AuthServiceTest.class
