@@ -1,0 +1,172 @@
+1. Frontend Login Request
+The role portals call API.login(email, password):
+
+Student: src/main/resources/static/js/student.js:90
+Staff: src/main/resources/static/js/staff.js:65
+Admin: src/main/resources/static/js/admin.js:69
+Shared portal: src/main/resources/static/js/app.js:57
+API.login() is in src/main/resources/static/js/api.js:70-79.
+
+It sends:
+
+httpPOST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "...",
+  "password": "..."
+}
+The frontend wrapper sends the credentials through API.request(...), which sets JSON headers and any existing Bearer token.
+
+2. REST Endpoint and Controller
+Class: AuthController  
+File: src/main/java/com/campus/canteen/controller/AuthController.java:16
+
+It is mapped to:
+
+java@RequestMapping("/api/auth")
+The login method is:
+
+java@PostMapping("/login")
+public ResponseEntity<ApiResponse<AuthResponse>> login(
+        @RequestBody AuthRequest request)
+Therefore the complete endpoint is:
+
+textPOST /api/auth/login
+The JSON body is deserialized into AuthRequest:
+
+src/main/java/com/campus/canteen/dto/AuthRequest.java
+Fields: email, password
+AuthController.login(...) calls:
+
+javaauthService.login(request)
+On success it wraps AuthResponse in ApiResponse.ok(...). On failure it returns HTTP 400 with the exception message.
+
+3. AuthService.login(...)
+File: src/main/java/com/campus/canteen/service/AuthService.java:55
+
+The method performs these checks.
+
+Email and password presence
+If either value is null, it throws:
+
+javanew BadCredentialsException("Email and password are required")
+Email normalization
+javaString normalizedEmail =
+    request.getEmail().trim().toLower();
+User lookup
+It calls:
+
+javauserRepository.findByEmail(normalizedEmail)
+UserRepository declares this derived query in:
+
+src/main/java/com/campus/canteen/repository/UserRepository.java
+If no user exists, it throws:
+
+javanew BadCredentialsException("Invalid email or password")
+Active-status check
+javaif (!user.isActive()) {
+    throw new BadCredentialsException(
+        "Your account has been deactivated. Please contact administrator.");
+}
+Password verification
+The encoded database password is checked with:
+
+javapasswordEncoder.matches(
+    request.getPassword(),
+    user.getPassword()
+)
+passwordEncoder is Spring's BCryptPasswordEncoder, configured in SecurityConfig.passwordEncoder().
+
+A mismatch throws:
+
+javanew BadCredentialsException("Invalid email or password")
+4. JWT Generation
+After all validation succeeds, AuthService.login(...) calls:
+
+javatokenProvider.generateToken(
+    user.getId(),
+    user.getName(),
+    user.getEmail(),
+    user.getRole()
+)
+Generator: JwtTokenProvider.generateToken(...)  
+File: src/main/java/com/campus/canteen/config/JwtTokenProvider.java:23
+
+It creates a signed JWT with:
+
+Subject: email
+id claim
+name claim
+role claim
+Issued-at timestamp
+24-hour expiration by default
+The signing secret and expiration come from application.properties:
+
+app.jwt.secret=${JWT_SECRET}
+app.jwt.expiration-ms=86400000
+5. Response DTO
+AuthService.login(...) constructs:
+
+javanew AuthResponse(
+    token,
+    user.getId(),
+    user.getName(),
+    user.getEmail(),
+    user.getRole(),
+    counterId,
+    counterName
+)
+DTO: src/main/java/com/campus/canteen/dto/AuthResponse.java
+
+It contains:
+
+token
+type, set to "Bearer"
+id
+name
+email
+role
+counterId
+counterName
+AuthController.login(...) wraps it with ApiResponse.ok("Login successful", response).
+
+6. Frontend Session Storage
+In API.login(...), after a successful response:
+
+javascriptthis.setSession(res.data.token, res.data);
+setSession(...) stores:
+
+JWT under canteen_jwt_token
+Full user DTO under canteen_user
+Both use localStorage.
+
+The frontend stores the JWT separately with:
+
+javascriptlocalStorage.setItem(TOKEN_KEY, token);
+and stores serialized user data with:
+
+javascriptlocalStorage.setItem(USER_KEY, JSON.stringify(user));
+7. How Subsequent Requests Use the JWT
+API.request(...) calls getToken() and adds:
+
+javascriptheaders['Authorization'] = `Bearer ${token}`;
+to every API request.
+
+On the backend, JwtAuthenticationFilter.doFilterInternal(...):
+
+Reads the Authorization header.
+Extracts the JWT after "Bearer ".
+Calls JwtTokenProvider.validateToken(...).
+Calls JwtTokenProvider.getEmailFromToken(...).
+Reloads the user through UserRepository.findByEmail(...).
+Creates ROLE_<role>.
+Places the user into SecurityContextHolder.
+The role portals also enforce role restrictions in the browser:
+
+Student portal requires STUDENT.
+Staff portal requires STAFF or ADMIN.
+Admin portal requires ADMIN.
+If the portal receives the wrong role, API.clearSession() removes both stored values.
+
+27s · 9.8k tokens · 14 tools

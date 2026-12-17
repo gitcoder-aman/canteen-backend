@@ -1,0 +1,65 @@
+Sequential Duplicate Prevention
+cancelAndReleaseOrder(...) uses this guard in src/main/java/com/campus/canteen/service/OrderService.java:152:
+
+javaif (order.getStatus() != OrderStatus.CANCELLED)
+On the first sequential call:
+
+restoreStockForOrder(order) runs.
+Status becomes CANCELLED.
+OrderRepository.save(order) persists it.
+A later call receiving the same persisted order sees CANCELLED and skips restoration.
+
+updateOrderStatus(...) has stronger terminal-state checks at OrderService.java:133-138:
+
+javaif (order.getStatus() == OrderStatus.CANCELLED) {
+    throw new IllegalStateException(
+        "Order is already cancelled and cannot be changed.");
+}
+if (order.getStatus() == OrderStatus.COLLECTED) {
+    throw ...
+}
+It only restores stock when:
+
+javaif (newStatus == OrderStatus.CANCELLED)
+Therefore, in sequential execution:
+
+A second updateOrderStatus(...) cancellation is rejected before restoreStockForOrder(...).
+After cancelAndReleaseOrder(...) cancels the order, a later updateOrderStatus(...) is also rejected.
+After updateOrderStatus(...) cancels the order, a later cancelAndReleaseOrder(...) skips restoration because the loaded status is CANCELLED.
+Concurrent Duplicate Restoration
+Both methods check status in application memory, not through an atomic database update.
+
+In updateOrderStatus(...):
+
+Each call may load the order while status is non-cancelled.
+Both pass the cancellation/status checks.
+Both call restoreStockForOrder(order) if newStatus == CANCELLED.
+Both eventually call orderRepository.save(order).
+In cancelAndReleaseOrder(...):
+
+Each call may receive an order object whose status is not CANCELLED.
+Both pass order.getStatus() != CANCELLED.
+Both call restoreStockForOrder(order).
+Since both methods add:
+
+javami.setStockQuantity(mi.getStockQuantity() + item.getQuantity());
+to every OrderItem, concurrent calls can both add the quantity twice.
+
+Database Locking
+Neither method uses explicit database locking:
+
+No @Lock(...) annotation.
+No PessimisticLock repository query.
+No findByIdForUpdate(...) method.
+No conditional SQL such as UPDATE orders SET status='CANCELLED' WHERE status <> 'CANCELLED'.
+Optimistic Locking
+The Order entity, src/main/java/com/campus/canteen/entity/Order.java, contains no @Version field.
+
+Therefore there is no optimistic-locking version check in OrderService or JPA's conflict handling. Concurrent order saves may still proceed under the database/JPA defaults; the source contains no mechanism that prevents both transaction from completing both restorations.
+
+Conclusion
+Sequential duplicate prevention comes only from checking or observing the persisted/in-memory CANCELLED status.
+
+Concurrent protection is not established by the source. The status checks and stock additions are separate operations inside transactions, and no database or optimistic lock serializes or rejects the competing cancellations.
+
+10s · 2.5k tokens

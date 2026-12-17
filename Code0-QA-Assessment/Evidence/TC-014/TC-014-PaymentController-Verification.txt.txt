@@ -1,0 +1,150 @@
+Controller Overview
+File: src/main/java/com/campus/canteen/controller/PaymentController.java
+
+Base mapping: /api/payment
+Dependency: PaymentService
+Payment routes for STUDENT or ADMIN
+/api/payment/webhook is public
+The URL authorization is configured in src/main/java/com/campus/canteen/config/SecurityConfig.java:68-70:
+
+java.requestMatchers("/api/payment/webhook").permitAll()
+.requestMatchers("/api/payment/**").hasAnyRole("STUDENT", "ADMIN")
+1. Create Payment Intent
+Endpoint
+HTTP: POST
+URL: /api/payment/create-intent
+Method: createPaymentIntent(...)
+Parameters
+Required query parameter:
+orderId: Long
+Example:
+
+httpPOST /api/payment/create-intent?orderId=42
+Authorization: Bearer <jwt>
+Service Call
+javaMap<String, Object> intent =
+    paymentService.createPaymentIntent(orderId);
+PaymentService.createPaymentIntent(...):
+
+Loads the order through OrderService.getOrderById(...).
+Rejects cancelled orders.
+Calculates the amount in smallest currency units.
+Calls Stripe's PaymentIntent REST API.
+Falls back to a local test reference if Stripe is unavailable or returns an error.
+Response
+Success:
+
+httpHTTP 200 OK
+ApiResponse<Map<String, Object>>
+Message:
+
+textPayment intent generated successfully
+The map contains fields such as orderId, orderNumber, amount, currency, paymentReference, clientSecret, and status.
+
+Any exception returns HTTP 400 with the exception message.
+
+2. Confirm Payment
+Endpoint
+HTTP: POST
+URL: /api/payment/confirm
+Method: confirmPayment(...)
+Request Body
+Deserialized into src/main/java/com/campus/canteen/dto/PaymentProcessRequest.java:
+
+json{
+  "orderId": 42,
+  "paymentReference": "pi_test_example",
+  "paymentMethod": "STRIPE_TEST_CARD",
+  "simulateSuccess": true
+}
+Fields:
+
+orderId: Long
+paymentReference: String
+paymentMethod: String
+simulateSuccess: boolean, default true
+Service Call
+javaPayment payment = paymentService.confirmPayment(request);
+PaymentService.confirmPayment(...):
+
+Loads the order through OrderService.getOrderById(...).
+Generates a test reference if omitted.
+Defaults the payment method to STRIPE_TEST_CARD.
+On success, creates and saves a Payment with status PAID.
+On simulated failure, saves a Payment with status FAILED, then calls OrderService.cancelAndReleaseOrder(...) to cancel the order and restore stock.
+Success Response
+httpHTTP 200 OK
+ApiResponse<Payment>
+Message:
+
+textPayment confirmed successfully! Order is placed.
+Failed-Payment Response
+If the saved payment status is FAILED, the controller returns HTTP 400:
+
+textPayment was declined or failed. The reserved pickup slot has been safely released.
+The Payment entity is included as response data.
+
+Exception Handling
+IllegalStateException: HTTP 400, with the exception message.
+Other exceptions: HTTP 500, message "Payment error: " + exception message.
+3. Get Payment for an Order
+Endpoint
+HTTP: GET
+URL: /api/payment/order/{orderId}
+Method: getPaymentByOrderId(...)
+Parameters
+@PathVariable Long orderId
+Example:
+
+httpGET /api/payment/order/42
+Authorization: Bearer <jwt>
+Service Call
+javaPayment payment =
+    paymentService.getPaymentByOrderId(orderId);
+PaymentService.getPaymentByOrderId(...) calls:
+
+javapaymentRepository.findByOrderId(orderId).orElse(null)
+Response
+Payment found:
+HTTP 200
+ApiResponse<Payment>
+Payment not found:
+HTTP 400
+Message: "No payment found for this order"
+4. Stripe Webhook
+Endpoint
+HTTP: POST
+URL: /api/payment/webhook
+Method: handleStripeWebhook(...)
+Parameters
+@RequestBody String payload
+Optional @RequestHeader("Stripe-Signature") String sigHeader
+Authentication
+This endpoint is explicitly public:
+
+java.requestMatchers("/api/payment/webhook").permitAll()
+This is appropriate because Stripe calls it externally rather than using a user's JWT.
+
+Service Call
+javapaymentService.handleWebhook(payload, sigHeader);
+PaymentService.handleWebhook(...) processes:
+
+payment_intent.succeeded
+Updates an existing payment to PAID.
+payment_intent.payment_failed
+Calls OrderService.cancelAndReleaseOrder(...).
+Response
+The controller always returns HTTP 200:
+
+json{"received":true}
+It returns this as ResponseEntity<String> without relying on ApiResponse.
+
+Frontend Usage
+src/main/resources/static/js/api.js exposes:
+
+createPaymentIntent(orderId)
+confirmPayment(...)
+getOrderPayment(orderId)
+API.request(...) attaches the JWT as Authorization: Bearer <token> to protected payment calls.
+
+17s · 10k tokens · 7 tools

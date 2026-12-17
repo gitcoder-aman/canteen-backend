@@ -1,0 +1,83 @@
+Direct Constructor Dependencies
+PaymentService
+File: src/main/java/com/campus/canteen/service/PaymentService.java:33-47
+
+Injected constructor parameters:
+
+PaymentRepository
+OrderService
+Constructor:
+
+javapublic PaymentService(
+    PaymentRepository paymentRepository,
+    OrderService orderService)
+HttpClient and ObjectMapper are created internally in the constructor; they are not constructor-injected. Stripe properties are injected with @Value fields, not constructor dependencies.
+
+MenuService
+File: src/main/java/com/campus/canteen/service/MenuService.java:20-32
+
+Injected constructor parameters:
+
+MenuItemRepository
+CategoryRepository
+CounterRepository
+OrderItemRepository
+Constructor:
+
+javapublic MenuService(
+    MenuItemRepository menuItemRepository,
+    CategoryRepository categoryRepository,
+    CounterRepository counterRepository,
+    OrderItemRepository orderItemRepository)
+MenuService does not directly inject OrderService, AdminService, StaffService, or PaymentService.
+
+It can interact with order-related data only through OrderItemRepository.
+
+AdminService
+File: src/main/java/com/campus/canteen/service/AdminService.java:19-30
+
+Injected constructor parameters:
+
+CounterRepository
+CategoryRepository
+OrderRepository
+PaymentRepository
+Constructor:
+
+javapublic AdminService(
+    CounterRepository counterRepository,
+    CategoryRepository categoryRepository,
+    OrderRepository orderRepository,
+    PaymentRepository paymentRepository)
+AdminService does not directly inject MenuService, OrderService, or StaffService.
+
+OrderRepository and PaymentRepository are called directly to support reporting and administration.
+
+StaffService
+File: src/main/java/com/campus/canteen/service/StaffService.java:20-29
+
+Injected constructor parameters:
+
+OrderRepository
+UserRepository
+MenuItemRepository
+Constructor:
+
+javapublic StaffService(
+    OrderRepository orderRepository,
+    UserRepository userRepository,
+    MenuItemRepository menuItemRepository)
+StaffService does not directly inject OrderService, MenuService, or PaymentService.
+
+Classes Merely Used Elsewhere
+These are not constructor dependencies of the listed services unless named in their constructors:
+
+StaffController injects OrderService, MenuService, and StaffService directly.
+AdminController injects AdminService and MenuService directly.
+PaymentController injects PaymentService.
+StudentOrderController injects OrderService.
+PaymentService calls OrderService through its constructor-injected field.
+StaffService calls OrderRepository, UserRepository, and MenuItemRepository directly; it does not call OrderService.
+AdminService calls OrderRepository and PaymentRepository directly; it does not call PaymentService or OrderService.
+MenuService calls repositories directly and is not a dependency of OrderService or PaymentService.
+12s · 3.8k tokens · 4 tools

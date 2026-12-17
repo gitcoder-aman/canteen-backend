@@ -1,0 +1,100 @@
+I’m tracing both simulated confirmation failure and Stripe webhook failure, since they reach the same rollback path through separate entry points.
+
+
+Ran view · 7 calls
+Simulated Payment Failure
+The student portal calls API.confirmPayment(..., isSuccessSim) from src/main/resources/static/js/student.js:713.
+
+The request reaches POST /api/payment/confirm in PaymentController.confirmPayment(...), which calls:
+
+javapaymentService.confirmPayment(request)
+Execution sequence
+Load the order
+   PaymentService.confirmPayment(...) starts in src/main/java/com/campus/canteen/service/PaymentService.java:124.
+
+   It calls:
+
+java   orderService.getOrderById(request.getOrderId())
+   OrderService.getOrderById(...) calls:
+
+java   orderRepository.findById(orderId)
+   If the order is missing, OrderRepository.findById(...) returns empty and OrderService throws IllegalArgumentException.
+
+Create a failed payment
+   For simulateSuccess == false, PaymentService creates:
+
+java   new Payment(order, ref, method, "FAILED", order.getTotalAmount())
+   It then calls:
+
+java   paymentRepository.save(payment)
+   PaymentRepository inherits JpaRepository.save(...); it also declares findByOrderId(...) in src/main/java/com/campus/canteen/repository/PaymentRepository.java.
+
+   At this point, a Payment entity with status FAILED exists.
+
+Cancel and release the order
+   PaymentService.confirmPayment(...) then calls:
+
+java   orderService.cancelAndReleaseOrder(
+       order,
+       "Online payment declined by card issuer through Stripe."
+   )
+   This is the cross-service call: PaymentService -> OrderService.
+
+Restore inventory
+   OrderService.cancelAndReleaseOrder(...) is in src/main/java/com/campus/canteen/service/OrderService.java:151-159.
+
+   If the order is not already cancelled, it calls:
+
+java   restoreStockForOrder(order)
+   restoreStockForOrder(...) loops over order.getItems() and for each OrderItem:
+
+java   MenuItem mi = item.getMenuItem();
+   mi.setStockQuantity(mi.getStockQuantity() + item.getQuantity());
+   if (mi.getStockQuantity() > 0) {
+       mi.setAvailable(true);
+   }
+   menuItemRepository.save(mi);
+   These writes use MenuItemRepository, inherited from JpaRepository, at src/main/java/com/campus/canteen/service/OrderService.java:162-170.
+
+   Every reserved quantity is added back, and the item becomes available again if its stock is positive.
+
+Cancel the order
+   cancelAndReleaseOrder(...) then:
+
+Sets status to CANCELLED
+Sets the cancellation reason
+Updates updatedAt
+Calls orderRepository.save(order)
+   OrderRepository.save(...) is inherited from JpaRepository<Order, Long>.
+
+The failed-payment record is retained; it is not deleted.
+
+The pickup slot itself is released implicitly because OrderRepository.countActiveOrdersForSlot(...) excludes orders with CANCELLED status:
+
+javaSELECT COUNT(o) FROM Order o
+WHERE o.pickupSlot.id = :slotId
+  AND o.status != 'CANCELLED'
+This is in src/main/java/com/campus/canteen/repository/OrderRepository.java:21.
+
+Stripe Webhook Failure
+For payment_intent.payment_failed, PaymentService.handleWebhook(...) follows a shorter path:
+
+Parses the webhook payload.
+Extracts orderId from Stripe metadata.
+Calls orderService.getOrderById(orderId).
+Calls orderService.cancelAndReleaseOrder(order, "Payment failed via Stripe Webhook.").
+handleWebhook(...) calls the same restoreStockForOrder(...) and OrderRepository.save(...) sequence.
+
+Unlike simulated confirmation failure, this webhook path does not create or save a new FAILED Payment entity.
+
+Transaction and Persistence
+PaymentService.confirmPayment(...), PaymentService.handleWebhook(...), and OrderService.cancelAndReleaseOrder(...) are @Transactional.
+
+The payment record, stock restoration, and order cancellation participate in the surrounding transaction. If an exception occurs and rolls back the transaction, the failed payment, stock restorations, and cancellation are not committed together.
+
+The controller then sees a Payment with status FAILED and returns HTTP 400:
+
+textPayment was declined or failed. The reserved pickup slot has been safely released.
+This is in src/main/java/com/campus/canteen/controller/PaymentController.java:32-38.
+
+21s · 11k tokens · 7 tools

@@ -1,0 +1,25 @@
+The exact method is deleteOrDeactivateMenuItem(Long id) in src/main/java/com/campus/canteen/service/MenuService.java:168-180.
+
+It calls:
+
+javaboolean hasOrders =
+    orderItemRepository.existsByMenuItemId(id);
+existsByMenuItemId(Long menuItemId) is declared in:
+
+src/main/java/com/campus/canteen/repository/OrderItemRepository.java:10
+It is a derived Spring Data JPA existence query that checks whether at least one OrderItem references the given MenuItem.id.
+
+It does not retrieve the order items or their order details; it retrieves only a boolean existence result.
+
+If hasOrders is true:
+
+The menu item is set inactive.
+Availability is set to false.
+The item is saved with MenuItemRepository.save(...).
+It is not physically deleted.
+If false:
+
+MenuItemRepository.delete(item) permanently removes it.
+This dependency is needed to protect historical order data. An OrderItem stores a snapshot-like menu reference and price, so deleting a menu item may compromise or prevent access to past order records. The application therefore chooses safe soft-deactivation when the item has been used in an order.
+
+9s · 2.3k tokens · 3 tools

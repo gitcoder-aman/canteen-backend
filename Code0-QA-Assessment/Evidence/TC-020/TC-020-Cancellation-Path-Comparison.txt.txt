@@ -1,0 +1,60 @@
+Comparison
+Both methods call the shared private restoreStockForOrder(order) method.
+
+restoreStockForOrder(...) in src/main/java/com/campus/canteen/service/OrderService.java:162-170 restores every OrderItem quantity and saves each MenuItem.
+
+updateOrderStatus(...)
+Used by staff through StaffController.updateOrderStatus(...).
+
+The method:
+
+Loads the order through getOrderById(...).
+Rejects an order already in CANCELLED status.
+Rejects an order already in COLLECTED status.
+If newStatus == CANCELLED, calls restoreStockForOrder(order).
+Sets the cancellation reason.
+Sets the new status.
+Calls OrderRepository.save(order).
+Because an already-cancelled order is rejected before restoration, a second staff cancellation cannot call restoreStockForOrder(...) under normal sequential execution.
+
+cancelAndReleaseOrder(...)
+Used by payment decline and webhook failure paths.
+
+It does not reject already-cancelled orders. It checks:
+
+javaif (order.getStatus() != OrderStatus.CANCELLED)
+Only when this is true does it:
+
+Call restoreStockForOrder(order)
+Set status to CANCELLED
+Set the cancellation reason
+Save the order
+Once the order status is already CANCELLED, repeated calls skip restoration entirely.
+
+Duplicate Restoration
+Sequential calls do not duplicate restoration:
+
+updateOrderStatus(...) blocks repeated cancellation when status is already CANCELLED.
+cancelAndReleaseOrder(...) skips restoration when status is already CANCELLED.
+If updateOrderStatus(...) first cancels the order, subsequent cancelAndReleaseOrder(...) will skip the block.
+If cancelAndReleaseOrder(...) first cancels the order, a subsequent staff updateOrderStatus(..., CANCELLED, ...) throws "Order is already cancelled..." before restoration.
+Concurrency Risk
+Both methods share an in-memory-status race:
+
+updateOrderStatus(...) loads the order, checks status, restores stock, and saves only later.
+cancelAndReleaseOrder(...) loads or receives an order and checks order.getStatus() before restoration.
+Neither method uses:
+
+A JPA @Version field
+Pessimistic locking
+A conditional database update
+A stock-restoration audit marker
+Therefore, concurrent calls that both load the order while it is not CANCELLED can each pass their guards and call restoreStockForOrder(...). This could restore the same quantities more than once. The @Transactional annotation alone does not atomically synchronize the status check and stock writes.
+
+This risk also exists across the two methods: staff cancellation and payment cancellation can race rather than being coordinated through an atomic status transition.
+
+Key Difference
+updateOrderStatus(...) restores stock only when staff explicitly changes a non-terminal order to CANCELLED.
+cancelAndReleaseOrder(...) restores stock whenever an order object is not already CANCELLED, while setting it to cancelled directly.
+Both ultimately use the same restoreStockForOrder(...) helper, so their stock behavior is the same once cancellation is authorized.
+14s · 3.6k tokens · 5 tools

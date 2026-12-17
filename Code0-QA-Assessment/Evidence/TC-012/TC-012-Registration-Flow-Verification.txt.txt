@@ -1,0 +1,141 @@
+1. Frontend Registration Function
+The dedicated student page is src/main/resources/static/student.html. Its registration form submits to:
+
+javascripthandleStudentRegister(event)
+This function is in src/main/resources/static/js/student.js:108-126.
+
+It:
+
+Reads name, email, and password.
+Performs a basic required-field check.
+Calls API.register(name, email, password).
+Pre-fills the login form after success.
+Switches the student UI to the login tab.
+The shared app implementation uses submitRegister() in src/main/resources/static/js/app.js:1367-1382.
+
+2. API Request Wrapper
+API.register(...) is in src/main/resources/static/js/api.js:81-85.
+
+It sends:
+
+httpPOST /api/auth/register
+Content-Type: application/json
+with:
+
+json{
+  "name": "Rahul Sharma",
+  "email": "rahul@uohyd.ac.in",
+  "password": "password123"
+}
+The request is mapped to RegisterRequest from:
+
+src/main/java/com/campus/canteen/dto/RegisterRequest.java
+3. REST Controller
+Class: AuthController  
+File: src/main/java/com/campus/canteen/controller/AuthController.java:14
+
+Class mapping:
+
+java@RequestMapping("/api/auth")
+Method:
+
+java@PostMapping("/register")
+public ResponseEntity<ApiResponse<Map<String, Object>>> register(
+        @RequestBody RegisterRequest request)
+Therefore the endpoint is:
+
+textPOST /api/auth/register
+The controller calls:
+
+javaauthService.register(request)
+4. AuthService.register() Validations
+Method: AuthService.register(RegisterRequest request)  
+File: src/main/java/com/campus/canteen/service/AuthService.java:30
+
+The method is transactional.
+
+It validates:
+
+Name is not null or blank:
+"Full name is required"
+Email is not null and contains @:
+"A valid email address is required"
+Password is not null and is at least six characters:
+"Password must be at least 6 characters long"
+Each validation throws IllegalArgumentException.
+
+5. Duplicate Email Check
+The email is normalized:
+
+javaString normalizedEmail = request.getEmail().trim().toLowerCase();
+AuthService then calls:
+
+javauserRepository.existsByEmail(normalizedEmail)
+If it is true, it throws:
+
+javaIllegalArgumentException(
+    "An account with this email already exists. Please login instead.")
+existsByEmail(...) is declared in:
+
+src/main/java/com/campus/canteen/repository/UserRepository.java
+6. Password Encoding
+The password is encoded using:
+
+javapasswordEncoder.encode(request.getPassword())
+passwordEncoder is a BCryptPasswordEncoder bean from:
+
+src/main/java/com/campus/canteen/config/SecurityConfig.java:34-36
+The raw password is never stored.
+
+7. Default Role
+A new User is constructed with:
+
+javaRole.STUDENT
+and no assigned counter:
+
+javanew User(
+    request.getName().trim(),
+    normalizedEmail,
+    encodedPassword,
+    Role.STUDENT,
+    null
+)
+The available roles are STUDENT, STAFF, and ADMIN, declared in:
+
+src/main/java/com/campus/canteen/entity/Role.java
+Public registration can therefore create only student accounts.
+
+8. Repository Save
+AuthService.register(...) calls:
+
+javauserRepository.save(user)
+and returns the persisted User.
+
+The operation is transactional and uses:
+
+src/main/java/com/campus/canteen/repository/UserRepository.java
+9. Controller Response
+AuthController.register(...) constructs a response map containing:
+
+id
+name
+email
+role
+For example:
+
+json{
+  "success": true,
+  "message": "Registration successful! You can now log in.",
+  "data": {
+    "id": 25,
+    "name": "Rahul Sharma",
+    "email": "rahul@uohyd.ac.in",
+    "role": "STUDENT"
+  }
+}
+The response wrapper is ApiResponse<T> in:
+
+src/main/java/com/campus/canteen/dto/ApiResponse.java
+IllegalArgumentException responses return HTTP 400 with the validation message. Unexpected exceptions return HTTP 500.
+
+24s · 9.6k tokens · 13 tools

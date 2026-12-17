@@ -1,0 +1,175 @@
+Controller Overview
+File: src/main/java/com/campus/canteen/controller/AdminController.java
+
+Base mapping: /api/admin
+Class annotation: @PreAuthorize("hasRole('ADMIN')")
+URL rule: /api/admin/** requires ROLE_ADMIN
+Dependencies: AdminService and MenuService
+Missing authentication returns HTTP 401; an authenticated non-admin receives HTTP 403.
+
+Categories
+1. List Categories
+GET /api/admin/categories
+Method: getCategories()
+Parameters: none
+Calls: adminService.getAllCategories()
+Response: HTTP 200, ApiResponse<List<Category>>
+2. Create Category
+POST /api/admin/categories
+Method: createCategory(...)
+Body: CategoryRequest
+name: String
+description: String
+Calls: adminService.createCategory(request)
+Success: HTTP 200, "Category created successfully" and the Category
+Validation/service exceptions: HTTP 400 with ApiResponse.error(e.getMessage())
+DTO: src/main/java/com/campus/canteen/dto/CategoryRequest.java
+
+3. Update Category
+PUT /api/admin/categories/{id}
+Method: updateCategory(...)
+Parameters:
+@PathVariable Long id
+@RequestBody CategoryRequest request
+Calls: adminService.updateCategory(id, request)
+Success: HTTP 200, "Category updated successfully" and the updated Category
+Exceptions: HTTP 400 with the exception message
+4. Toggle Category
+PATCH /api/admin/categories/{id}/toggle
+Method: toggleCategory(...)
+Parameters: @PathVariable Long id
+Calls: adminService.toggleCategoryActive(id)
+Success: HTTP 200, "Category status toggled successfully", with data: null
+Exceptions: HTTP 400
+Counters
+5. List Counters
+GET /api/admin/counters
+Method: getCounters()
+Parameters: none
+Calls: adminService.getAllCounters()
+Response: HTTP 200, ApiResponse<List<Counter>>
+6. Create Counter
+POST /api/admin/counters
+Method: createCounter(...)
+Body: CounterRequest
+name: String
+description: String
+Calls: adminService.createCounter(request)
+Success: HTTP 200, "Counter created successfully" and the Counter
+Exceptions: HTTP 400
+DTO: src/main/java/com/campus/canteen/dto/CounterRequest.java
+
+7. Update Counter
+PUT /api/admin/counters/{id}
+Method: updateCounter(...)
+Parameters:
+@PathVariable Long id
+@RequestBody CounterRequest request
+Calls: adminService.updateCounter(id, request)
+Success: HTTP 200, "Counter updated successfully" and the updated Counter
+Exceptions: HTTP 400
+8. Toggle Counter
+PATCH /api/admin/counters/{id}/toggle
+Method: toggleCounter(...)
+Parameters: @PathVariable Long id
+Calls: adminService.toggleCounterActive(id)
+Success: HTTP 200, "Counter status toggled successfully", with data: null
+Exceptions: HTTP 400
+Menu Items
+9. List Menu Items
+GET /api/admin/menu
+Method: getMenuItems()
+Parameters: none
+Calls: menuService.getAllMenuItems()
+Response: HTTP 200, ApiResponse<List<MenuItem>>
+10. Create Menu Item
+POST /api/admin/menu
+Method: createMenuItem(...)
+Body: MenuItemRequest
+name
+description
+price
+categoryId
+counterId
+stockQuantity
+available
+active
+imageUrl
+Calls: menuService.createMenuItem(request)
+Success: HTTP 200, "Menu item created successfully" and the MenuItem
+Exceptions: HTTP 400
+DTO: src/main/java/com/campus/canteen/dto/MenuItemRequest.java
+
+11. Update Menu Item
+PUT /api/admin/menu/{id}
+Method: updateMenuItem(...)
+Parameters:
+@PathVariable Long id
+@RequestBody MenuItemRequest request
+Calls: menuService.updateMenuItem(id, request)
+Success: HTTP 200, "Menu item updated successfully" and the updated MenuItem
+Exceptions: HTTP 400
+12. Delete or Deactivate Menu Item
+DELETE /api/admin/menu/{id}
+Method: deleteMenuItem(...)
+Parameters: @PathVariable Long id
+Calls: menuService.deleteOrDeactivateMenuItem(id)
+MenuService.deleteOrDeactivateMenuItem(...):
+
+Permanently deletes an item with no order history.
+Deactivates an item linked to existing orders.
+Success:
+
+HTTP 200
+ApiResponse<String>
+Data is null
+Message is the returned deactivation or deletion message
+Exceptions return HTTP 400.
+
+13. Toggle Menu Item
+PATCH /api/admin/menu/{id}/toggle
+Method: toggleMenuItem(...)
+Parameters: @PathVariable Long id
+Calls: menuService.toggleMenuItemActive(id)
+Success:
+HTTP 200
+"Menu item activated successfully" or "Menu item deactivated successfully"
+Updated MenuItem
+Exceptions: HTTP 400
+Reports
+14. Get Reports and Statistics
+GET /api/admin/reports
+Method: getReports(...)
+Optional query parameters:
+startDate: String
+endDate: String
+counterId: Long
+categoryId: Long
+Example:
+
+text/api/admin/reports?startDate=2026-12-01&endDate=2026-12-17&counterId=2&categoryId=5
+Calls:
+
+javaadminService.getReportsAndStatistics(
+    startDate,
+    endDate,
+    counterId,
+    categoryId
+)
+Success:
+
+HTTP 200
+ApiResponse<Map<String, Object>>
+For invalid date/filter values or service exceptions, it returns HTTP 400 with ApiResponse.error(e.getMessage()).
+
+Response and Security Behavior
+Mutating category, counter, and menu endpoints catch all exceptions locally and return HTTP 400. The category and counter list endpoints do not catch exceptions locally.
+
+All endpoints are covered by:
+
+JWT authentication
+@PreAuthorize("hasRole('ADMIN')")
+/api/admin/** requiring ROLE_ADMIN in SecurityConfig
+Successful responses use ApiResponse<T> from src/main/java/com/campus/canteen/dto/ApiResponse.java.
+
+19s · 9.1k tokens · 8 tools

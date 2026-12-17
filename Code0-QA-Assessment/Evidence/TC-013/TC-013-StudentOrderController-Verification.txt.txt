@@ -1,0 +1,139 @@
+The controller has three endpoints; I’m separating their URL matching, method-level security, and exact response/error behavior.## Controller Overview
+
+File: src/main/java/com/campus/canteen/controller/StudentOrderController.java
+
+Base mapping: /api/student/orders
+Dependency: OrderService
+Class-level role requirement: @PreAuthorize("hasRole('STUDENT')")
+Authenticated user injection: @AuthenticationPrincipal User
+This controller requires Spring role ROLE_STUDENT. The URL authorization rule is /api/student/**.hasRole("STUDENT") in SecurityConfig.java.
+
+1. Place an Order
+Mapping
+HTTP method: POST
+Full URL: POST /api/student/orders
+Method: placeOrder(...)
+Location: StudentOrderController.java:26-38
+java@PostMapping
+public ResponseEntity<ApiResponse<Order>> placeOrder(
+        @AuthenticationPrincipal User student,
+        @RequestBody OrderRequest request)
+Request Body
+The body is deserialized into:
+
+src/main/java/com/campus/canteen/dto/OrderRequest.java
+
+json{
+  "pickupSlotId": 1,
+  "items": [
+    {
+      "menuItemId": 12,
+      "quantity": 2
+    }
+  ],
+  "paymentMethod": "STRIPE_TEST_CARD"
+}
+OrderRequest fields:
+
+pickupSlotId: Long
+items: List<OrderItemRequest>
+paymentMethod: String
+OrderItemRequest fields are menuItemId: Long and quantity: int.
+
+The frontend sends this shape through API.placeOrder(...) in src/main/resources/static/js/api.js:114-119.
+
+Parameters
+@AuthenticationPrincipal User student — authenticated student from the JWT security context
+@RequestBody OrderRequest request — pickup slot and cart contents
+Service Call
+javaOrder order = orderService.placePreOrder(student, request);
+placePreOrder(...) is in src/main/java/com/campus/canteen/service/OrderService.java:31-106.
+
+Response
+Success:
+
+httpHTTP 200 OK
+ApiResponse<Order>
+Message:
+
+textOrder placed and pickup slot reserved successfully!
+The Order entity is returned as data.
+
+For IllegalArgumentException or IllegalStateException, the controller returns HTTP 400:
+
+javaResponseEntity.badRequest()
+    .body(ApiResponse.error(e.getMessage()))
+For unexpected exceptions, it returns HTTP 500:
+
+textFailed to place order: <exception message>
+2. Get the Student's Orders
+Mapping
+HTTP method: GET
+Full URL: GET /api/student/orders
+Method: getMyOrders(...)
+Location: StudentOrderController.java:40-44
+java@GetMapping
+public ResponseEntity<ApiResponse<List<Order>>> getMyOrders(
+        @AuthenticationPrincipal User student)
+Request Parameters
+@AuthenticationPrincipal User student
+No URL parameters or request body
+The student ID is obtained from the authentication principal:
+
+javaorderService.getStudentOrders(student.getId())
+Service Call
+OrderService.getStudentOrders(Long studentId) calls:
+
+javaorderRepository.findByStudentIdOrderByCreatedAtDesc(studentId)
+Response
+Returns HTTP 200:
+
+textApiResponse<List<Order>>
+The response uses ApiResponse.ok(orders), producing the default "Success" message.
+
+3. Get One Order by ID
+Mapping
+HTTP method: GET
+Full URL: GET /api/student/orders/{id}
+Method: getOrderDetails(...)
+Location: StudentOrderController.java:46-60
+java@GetMapping("/{id}")
+public ResponseEntity<ApiResponse<Order>> getOrderDetails(
+        @AuthenticationPrincipal User student,
+        @PathVariable Long id)
+Request Parameters
+@PathVariable Long id — order ID in the URL
+@AuthenticationPrincipal User student — authenticated requesting student
+No request body
+Example: GET /api/student/orders/42
+
+The frontend request wrapper is API.getOrderDetails(orderId) in src/main/resources/static/js/api.js:122-124.
+
+Service Call
+javaOrder order = orderService.getOrderById(id);
+OrderService.getOrderById(...) loads the order with OrderRepository.findById(orderId).
+
+Ownership Check
+The controller verifies that the order belongs to the authenticated student:
+
+javaif (!order.getStudent().getId().equals(student.getId()))
+If ownership differs, it returns HTTP 403:
+
+textAccess denied: Not your order
+Response
+Success: HTTP 200 with:
+
+textApiResponse<Order>
+The order is wrapped with ApiResponse.ok(order).
+
+If getOrderById(...) or any other operation throws an exception, the controller returns HTTP 400 with the exception message.
+
+Authentication Summary
+All three methods require an authenticated student because:
+
+The class has @PreAuthorize("hasRole('STUDENT')").
+The JWT filter places ROLE_STUDENT into the Spring security context.
+The /api/student/** URL rule also requires the STUDENT role.
+Missing authentication produces the security configuration's HTTP 401 JSON response. An authenticated account with another role produces HTTP 403.
+
+20s · 5.7k tokens · 6 tools

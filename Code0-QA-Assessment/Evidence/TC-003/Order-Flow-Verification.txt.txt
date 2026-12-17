@@ -1,0 +1,178 @@
+The student order flow is: student.html → student.js → api.js → StudentOrderController → OrderService → JPA repositories/entities, followed by separate payment intent and confirmation requests.
+
+1. Frontend Action
+HTML: src/main/resources/static/student.html
+
+The student adds items, opens the cart, selects a pickup slot, then:
+
+The checkout button calls proceedToCheckout() at line 171.
+The Stripe confirmation button calls submitPayment() at line 243.
+The HTML loads js/api.js and js/student.js.
+
+2. JavaScript Checkout
+Primary function: submitPayment() in src/main/resources/static/js/student.js
+
+The function:
+
+Reads the selected simulation success/failure option.
+Converts the cart into OrderItemRequest-compatible objects.
+Calls API.placeOrder(...).
+Calls API.createPaymentIntent(...).
+Calls API.confirmPayment(...).
+Relevant sequence:
+
+javascriptconst orderItems = StudentApp.cart.map(i => ({
+    menuItemId: i.id,
+    quantity: i.quantity
+}));
+
+const orderRes = await API.placeOrder(
+    StudentApp.selectedSlotId,
+    orderItems,
+    'STRIPE_TEST_CARD'
+);
+This is in submitPayment().
+
+src/main/resources/static/js/app.js contains the same checkout sequence in submitPayment(), but the dedicated student portal loads student.js, not app.js.
+
+3. API Request Wrapper
+Function: placeOrder(pickupSlotId, items, paymentMethod)  
+File: src/main/resources/static/js/api.js
+
+It sends:
+
+httpPOST /api/student/orders
+Content-Type: application/json
+Authorization: Bearer <JWT>
+with a body containing:
+
+json{
+  "pickupSlotId": 1,
+  "items": [
+    { "menuItemId": 12, "quantity": 2 }
+  ],
+  "paymentMethod": "STRIPE_TEST_CARD"
+}
+The DTOs expected by the backend are:
+
+src/main/java/com/campus/canteen/dto/OrderRequest.java
+src/main/java/com/campus/canteen/dto/OrderItemRequest.java
+4. REST Controller
+Endpoint: POST /api/student/orders
+
+Controller: src/main/java/com/campus/canteen/controller/StudentOrderController.java
+
+Method: placeOrder(...)
+
+java@PostMapping
+public ResponseEntity<ApiResponse<Order>> placeOrder(
+        @AuthenticationPrincipal User student,
+        @RequestBody OrderRequest request)
+The controller passes the authenticated User and deserialized OrderRequest to:
+
+javaorderService.placePreOrder(student, request)
+The response contains the created Order.
+
+5. OrderService Processing
+File: src/main/java/com/campus/canteen/service/OrderService.java
+
+Method: placePreOrder(User student, OrderRequest request)
+
+It performs the following sequence.
+
+Validate the request
+Rejects a missing pickupSlotId.
+Rejects a null or empty item list.
+Validate the pickup slot
+Calls the inherited JPA method:
+
+javapickupSlotRepository.findById(request.getPickupSlotId())
+from PickupSlotRepository, and rejects inactive or nonexistent slots.
+
+It calls:
+
+javaorderRepository.countActiveOrdersForSlot(slot.getId())
+from OrderRepository. This counts orders for the slot that are not cancelled. If the count has reached maxCapacity, placement fails.
+
+Validate and reserve menu stock
+For every OrderItemRequest, it calls:
+
+javamenuItemRepository.findById(itemReq.getMenuItemId())
+It verifies:
+
+Menu item is active.
+Menu item is available.
+Counter is active.
+Category is active.
+Requested quantity is positive.
+Enough stock exists.
+Then it decrements the stock and calls:
+
+javamenuItemRepository.save(menuItem)
+Create order items
+For each valid cart item, it constructs:
+
+javanew OrderItem(order, menuItem, quantity, menuItem.getPrice())
+This calculates the item total using price * quantity.
+
+Create and save the order
+placePreOrder(...) creates an Order, sets:
+
+The student
+The pickup slot
+Status PLACED
+Creation and update timestamps
+A generated order number
+The rounded total amount
+The list of OrderItem objects
+Finally it calls:
+
+javaorderRepository.save(order)
+The @Transactional annotation ensures the stock reservations and order creation are handled as one database transaction.
+
+6. Repository and Entity Interaction
+Repositories involved:
+
+PickupSlotRepository.findById(...)
+OrderRepository.countActiveOrdersForSlot(...)
+MenuItemRepository.findById(...)
+MenuItemRepository.save(...)
+OrderRepository.save(...)
+These repository methods interact with:
+
+User
+PickupSlot
+Order
+OrderItem
+MenuItem
+Category
+Counter
+OrderStatus
+Order owns the order-to-item relationship through Order.items, while each OrderItem references the corresponding MenuItem.
+
+7. Payment Follow-Up
+Immediately after order creation, submitPayment() invokes API.createPaymentIntent(order.id).
+
+That sends:
+
+httpPOST /api/payment/create-intent?orderId=<orderId>
+to PaymentController.createPaymentIntent(...), then PaymentService.createPaymentIntent(...).
+
+Finally, API.confirmPayment(...) sends:
+
+httpPOST /api/payment/confirm
+to PaymentController.confirmPayment(...), which calls PaymentService.confirmPayment(...).
+
+On successful payment:
+
+PaymentService.confirmPayment(...) creates a Payment with status PAID.
+It calls PaymentRepository.save(...).
+On simulated payment failure:
+
+A Payment with status FAILED is saved.
+OrderService.cancelAndReleaseOrder(...) is called.
+The order becomes CANCELLED.
+restoreStockForOrder(...) adds quantities back through MenuItemRepository.save(...).
+Therefore, order placement reserves the slot and stock first, while a later payment confirmation records payment status or reverses the reservation when payment fails.
+
+42s · 72k tokens · 22 tools

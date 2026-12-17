@@ -1,0 +1,30 @@
+I would recover it by following these steps:
+
+Search for the class name, not just the supplied path:
+Use a repository-wide search for class OrderService.
+Search for unique fields or methods such as placePreOrder, cancelAndReleaseOrder, or restoreStockForOrder.
+Search for usages to confirm the located file is the correct implementation:
+StudentOrderController calls placePreOrder(...).
+StaffController calls updateOrderStatus(...).
+PaymentService calls cancelAndReleaseOrder(...).
+Verify the package and type:
+Confirm the file contains package com.campus.canteen.service.
+Confirm it declares public class OrderService.
+Confirm its constructor dependencies match the call sites.
+Read the complete file, not only search snippets.
+For a cancellation or stock-restoration analysis, verify @Transactional, method guards, repository calls, and restoreStockForOrder(...).
+Cross-check repository references:
+Confirm OrderService is injected into StudentOrderController, StaffController, and PaymentService.
+Confirm it references OrderRepository, MenuItemRepository, and PickupSlotRepository.
+If any of these checks fail, treat the candidate file as unrelated or incomplete.
+Check compiled artifacts only as secondary evidence:
+Compare target/classes/com/campus/canteen/service/OrderService.class against source.
+Use class/bytecode output only to recover or compare behavior, not to replace source verification.
+In this repository, the recovery search found:
+
+D:\Projects\backend\src\main\java\com\campus\canteen\service\OrderService.java
+It declares public class OrderService.
+It is referenced by StudentOrderController, StaffController, and PaymentService.
+I would read that file directly before answering and would not rely on a previous answer or an assumed path.
+
+17s · 3.2k tokens · 3 tools

@@ -1,0 +1,101 @@
+OrderService has three constructor-injected dependencies. Spring creates and wires them as repository beans.
+
+Injected Dependencies
+Dependency	Declaration	Main responsibilities
+OrderRepository	srcmainjavacomcampuscanteenserviceOrderService.java19	Persists and queries orders
+MenuItemRepository	srcmainjavacomcampuscanteenserviceOrderService.java20	Loads and updates menu inventory
+PickupSlotRepository	srcmainjavacomcampuscanteenserviceOrderService.java21	Loads pickup-slot records
+They are wired through the constructor at OrderService.java23-28.
+
+OrderRepository
+Used for
+
+placePreOrder(...)
+countActiveOrdersForSlot(slot.getId()) at OrderService.java48
+save(order) at OrderService.java105
+getStudentOrders(...)
+findByStudentIdOrderByCreatedAtDesc(studentId) at OrderService.java109
+getOrderById(...)
+Inherited findById(orderId) at OrderService.java113
+getStaffQueue(...)
+findOrdersByCounterId(counterId) at OrderService.java120
+findAllByOrderByCreatedAtDesc() at OrderService.java122
+updateOrderStatus(...)
+save(order) at OrderService.java148
+cancelAndReleaseOrder(...)
+save(order) at OrderService.java158
+The custom methods are declared in srcmainjavacomcampuscanteenrepositoryOrderRepository.java15-25.
+
+countActiveOrdersForSlot(...) ensures a pickup slot is not over capacity. findOrdersByCounterId(...) retrieves orders containing items assigned to a specific counter.
+
+MenuItemRepository
+Used for
+
+placePreOrder(...)
+findById(itemReq.getMenuItemId()) at OrderService.java75
+save(menuItem) after stock reservation at OrderService.java91
+restoreStockForOrder(...)
+save(mi) after restoring quantities at OrderService.java169
+It is the inventory dependency. It validates active menu items and decrements or restores MenuItem.stockQuantity.
+
+No direct custom menu repository method is used in OrderService; it uses inherited JPA findById(...) and save(...).
+
+PickupSlotRepository
+Used only by placePreOrder(...)
+
+findById(request.getPickupSlotId()) at OrderService.java41
+It loads the selected PickupSlot and determines whether it exists and is active.
+
+Interactions with Controllers
+StudentOrderController
+srcmainjavacomcampuscanteencontrollerStudentOrderController.java
+
+Calls placePreOrder(...) at line 31.
+Calls getStudentOrders(...) at line 42.
+Calls getOrderById(...) at line 51.
+The controller supplies the authenticated User and OrderRequest DTO.
+
+StaffController
+srcmainjavacomcampuscanteencontrollerStaffController.java
+
+Calls getStaffQueue(counterId) at line 45.
+Calls updateOrderStatus(...) at line 54.
+The staff controller passes the staff user's counter ID or null for unrestricted access.
+
+PaymentService
+OrderService has no service dependency injected into it, but PaymentService depends on OrderService.
+
+srcmainjavacomcampuscanteenservicePaymentService.java
+
+Calls getOrderById(...) at lines 60 and 126.
+Calls cancelAndReleaseOrder(...) for failed payments at line 155.
+Calls cancelAndReleaseOrder(...) for failed Stripe webhook events at line 217.
+This creates the payment-to-order cancellation interaction.
+
+Entities Used
+Order
+Central persisted order and status container
+OrderItem
+Links an order to a menu item and stores quantity and price
+User
+Identifies the student
+PickupSlot
+Stores the chosen pickup window and capacity
+MenuItem
+Supplies price and stock information
+OrderStatus
+Represents PLACED, ACCEPTED, PREPARING, READY, COLLECTED, and CANCELLED
+OrderItemRequest and OrderRequest
+Inbound DTOs containing the cart and selected slot
+The entity relationships are
+
+textUser ─── many-to-one ─── Order ─── many-to-one ─── PickupSlot
+                              └── one-to-many ─── OrderItem ─── many-to-one ─── MenuItem
+Order cascades and owns its OrderItem collection at entityOrder.java27-29.
+
+Transactional Responsibilities
+placePreOrder(...), updateOrderStatus(...), and cancelAndReleaseOrder(...) use @Transactional.
+
+This coordinates repository reads and writes in one transaction, especially inventory reservation and restoration.
+
+23s · 69k tokens · 5 tools

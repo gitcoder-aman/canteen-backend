@@ -1,0 +1,15 @@
+In OrderService.placePreOrder(), what happens if a student requests more menu-item quantity than the available stock? Explain the exact validation condition, exception type, and whether the order is saved. Do not modify any files.
+In placePreOrder(), src/main/java/com/campus/canteen/service/OrderService.java:82-86, this condition rejects insufficient stock:
+
+javaif (menuItem.getStockQuantity() < itemReq.getQuantity())
+It throws:
+
+javathrow new IllegalStateException(
+    "Only " + menuItem.getStockQuantity() + " units available for '" +
+    menuItem.getName() + "'. Please adjust quantity."
+);
+The IllegalStateException propagates to StudentOrderController.placeOrder(), which catches it and returns HTTP 400 Bad Request.
+
+The order is not saved for that request. The stock may already have been reserved by earlier items in the loop, but placePreOrder() is @Transactional; the exception causes the transaction to roll back the in-method repository changes, including those MenuItemRepository.save(menuItem) calls.
+
+10s · 5.2k tokens

@@ -1,0 +1,143 @@
+Configuration
+The security setup is in src/main/java/com/campus/canteen/config/SecurityConfig.java.
+
+SecurityConfig is annotated with:
+
+@EnableWebSecurity
+@EnableMethodSecurity
+@EnableMethodSecurity enables annotations such as @PreAuthorize.
+
+Stateless Security
+securityFilterChain() disables CSRF and configures:
+
+java.sessionManagement(session ->
+    session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+The application does not use server-side HTTP sessions. JWT authentication is reconstructed for every request.
+
+Password and Authentication Beans
+passwordEncoder() returns BCryptPasswordEncoder, used for storing and checking passwords.
+
+authenticationManager(...) exposes Spring's AuthenticationManager bean.
+
+JWT Creation
+src/main/java/com/campus/canteen/config/JwtTokenProvider.java
+
+JwtTokenProvider loads the secret and expiration from:
+
+app.jwt.secret
+app.jwt.expiration-ms
+The default expiration is 86,400,000 ms, or 24 hours.
+
+generateToken(...) creates a signed JWT containing:
+
+Subject: email
+id claim
+name claim
+role claim
+Issued-at time
+Expiration time
+AuthService.login(...) in src/main/java/com/campus/canteen/service/AuthService.java:
+
+Validates the email and password presence.
+Normalizes the email.
+Loads the user with UserRepository.findByEmail(...).
+Rejects inactive users.
+Checks the password with PasswordEncoder.matches(...).
+Calls JwtTokenProvider.generateToken(...).
+The token is returned to the frontend in AuthResponse.
+
+JWT Request Processing
+src/main/java/com/campus/canteen/config/JwtAuthenticationFilter.java
+
+JwtAuthenticationFilter extends OncePerRequestFilter, so it executes once per HTTP request.
+
+doFilterInternal(...):
+
+Calls getJwtFromRequest(...).
+Reads Authorization: Bearer <token>.
+Calls tokenProvider.validateToken(jwt).
+Calls tokenProvider.getEmailFromToken(jwt).
+Loads the user using UserRepository.findByEmail(email).
+Verifies user.isActive().
+Creates ROLE_<role> from User.role.
+Stores a UsernamePasswordAuthenticationToken in SecurityContextHolder.
+For a student, the granted authority is ROLE_STUDENT. For staff and admins it is ROLE_STAFF or ROLE_ADMIN.
+
+The filter is added before Spring's UsernamePasswordAuthenticationFilter:
+
+java.addFilterBefore(
+    jwtAuthenticationFilter,
+    UsernamePasswordAuthenticationFilter.class)
+Invalid or missing tokens are not automatically rejected by the filter. It continues the filter chain without an authenticated context; authorization rules then determine whether the request gets a 401 or 403.
+
+Authorization Rules
+The rules are defined in SecurityConfig.securityFilterChain():
+
+Static resources and frontend paths are public:
+/
+/index.html
+/css/**
+/js/**
+/assets/**
+/favicon.ico
+Authentication routes are public:
+/api/auth/**
+Public menu requests:
+GET /api/menu/public/**
+Available pickup slots:
+GET /api/slots/available
+Payment webhook:
+/api/payment/webhook
+Student endpoints require STUDENT:
+/api/student/**
+Payment endpoints allow STUDENT or ADMIN:
+/api/payment/**
+Staff endpoints allow STAFF or ADMIN:
+/api/staff/**
+Admin endpoints require ADMIN:
+/api/admin/**
+Other /api/** requests require any authenticated principal.
+Any non-API request not explicitly listed is permitted.
+hasRole("STUDENT") maps to the Spring authority ROLE_STUDENT, as created by JwtAuthenticationFilter.
+
+Method-Level Authorization
+@EnableMethodSecurity activates controller annotations such as:
+
+StudentOrderController
+@PreAuthorize("hasRole('STUDENT')")
+src/main/java/com/campus/canteen/controller/StudentOrderController.java:16-17
+StaffController
+@PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
+StaffController.java:22-23
+AdminController
+@PreAuthorize("hasRole('ADMIN')")
+AdminController.java:20-21
+PickupSlotController also applies @PreAuthorize("hasRole('ADMIN')") individually to slot administration methods.
+
+Protected Request Handling
+For a protected request:
+
+Spring receives the request.
+JwtAuthenticationFilter extracts the JWT.
+The token signature and expiration are validated.
+The user is loaded and checked for active status.
+The security context receives the role authority.
+URL authorization checks the role.
+Method-level @PreAuthorize may perform a second role check.
+The controller receives @AuthenticationPrincipal User when needed.
+If no valid authentication exists, authenticationEntryPoint responds with HTTP 401 and:
+
+json{"success":false,"message":"Unauthorized: Please log in with a valid account."}
+If authentication exists but the role is insufficient, accessDeniedHandler responds with HTTP 403 and:
+
+json{"success":false,"message":"Access Denied: Insufficient role permissions."}
+CORS
+corsConfigurationSource() allows:
+
+Credentialed requests
+All origin patterns
+GET, POST, PUT, PATCH, DELETE, and OPTIONS
+Authorization, Content-Type, X-Requested-With, Accept, and Origin headers
+The frontend sends JWT credentials through the Authorization header.
+
+26s · 7.9k tokens · 8 tools

@@ -1,0 +1,92 @@
+Directly Verified Facts
+Staff Cancellation Entry Point
+StaffController.updateOrderStatus() handles PATCH /api/staff/orders/{id}/status.
+It calls OrderService.updateOrderStatus(orderId, newStatus, cancelReason) in src/main/java/com/campus/canteen/controller/StaffController.java:48-58.
+OrderService.updateOrderStatus(...) at src/main/java/com/campus/canteen/service/OrderService.java:129-148:
+
+Loads the order through getOrderById(...).
+Rejects an existing CANCELLED order.
+Rejects an existing COLLECTED order.
+If newStatus == CANCELLED, calls restoreStockForOrder(order).
+Sets cancelReason.
+Sets status to CANCELLED.
+Updates updatedAt.
+Calls OrderRepository.save(order).
+Payment-Failure Entry Points
+Two paths reach OrderService.cancelAndReleaseOrder(...).
+
+Simulated payment confirmation:
+PaymentController.confirmPayment() receives POST /api/payment/confirm.
+PaymentService.confirmPayment(...) saves a Payment with status FAILED through PaymentRepository.save(payment).
+It then calls orderService.cancelAndReleaseOrder(order, "Online payment declined by card issuer through Stripe.").
+See src/main/java/com/campus/canteen/service/PaymentService.java:124-158.
+Stripe webhook:
+PaymentController.handleStripeWebhook() handles POST /api/payment/webhook.
+PaymentService.handleWebhook(...) processes payment_intent.payment_failed.
+It calls orderService.cancelAndReleaseOrder(order, "Payment failed via Stripe Webhook.").
+See src/main/java/com/campus/canteen/service/PaymentService.java:190-220.
+The webhook failure path does not save a new FAILED Payment record.
+
+Stock Restoration
+OrderService.restoreStockForOrder(...) in src/main/java/com/campus/canteen/service/OrderService.java:162-170:
+
+Iterates over Order.items.
+Reads each OrderItem.quantity.
+Adds it to MenuItem.stockQuantity.
+Sets MenuItem.available=true when stock becomes positive.
+Calls MenuItemRepository.save(mi).
+Both cancellation methods use this exact shared helper.
+
+Order Status and Persistence
+OrderService.cancelAndReleaseOrder(...) only continues when:
+
+javaorder.getStatus() != OrderStatus.CANCELLED
+It then:
+
+Calls restoreStockForOrder(order).
+Sets status to CANCELLED.
+Sets cancelReason.
+Updates updatedAt.
+Calls OrderRepository.save(order).
+The order is updated, not deleted.
+
+Order defines status, cancelReason, updatedAt, and items in src/main/java/com/campus/canteen/entity/Order.java:8-40. Both methods preserve the order and its order items.
+
+Pickup-Slot Availability
+OrderRepository.countActiveOrdersForSlot(...) counts only orders whose status is not CANCELLED:
+
+sqlSELECT COUNT(o)
+FROM Order o
+WHERE o.pickupSlot.id = :slotId
+  AND o.status != 'CANCELLED'
+Therefore, changing an order to CANCELLED removes it from active slot capacity calculations.
+
+The slot service calculates:
+
+textremainingCapacity = maxCapacity - activeBookings
+Repository Operations
+Payment failure can perform:
+
+PaymentRepository.save(...) for simulated confirmation failure.
+OrderService.getOrderById(...).
+OrderRepository.findById(...).
+MenuItemRepository.save(...).
+OrderRepository.save(...).
+The source contains no order delete(...) or deleteById(...) call.
+
+The only menu deletion operation found is MenuService.deleteOrDeactivateMenuItem(...) deleting a menu item, not an order.
+
+Concurrency and Consistency Risks
+updateOrderStatus(...) and cancelAndReleaseOrder(...) rely on in-memory status checks.
+Neither uses a JPA @Version field.
+Neither uses @Lock, pessimistic locking, or a conditional database update.
+Two concurrent cancellation operations can both observe a non-cancelled status and call restoreStockForOrder(...).
+This could restore the same OrderItem.quantity more than once.
+Sequential cancellation is prevented by status checks: a later call sees CANCELLED and skips or rejects restoration.
+No database-level mechanism prevents a race between staff and payment cancellation paths.
+Transaction Limits
+updateOrderStatus(...), cancelAndReleaseOrder(...), confirmPayment(...), and handleWebhook(...) are @Transactional.
+
+These annotations coordinate repository operations within Spring transactions, but they do not add locking or solve the concurrent double-restoration race.
+
+18s · 12k tokens · 8 tools

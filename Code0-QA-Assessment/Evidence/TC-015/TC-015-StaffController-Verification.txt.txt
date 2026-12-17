@@ -1,0 +1,183 @@
+I’m checking StaffController against SecurityConfig and the underlying staff/menu/order services to capture exact access and response behavior.
+
+
+Ran view · 8 calls
+Controller Overview
+File: src/main/java/com/campus/canteen/controller/StaffController.java
+
+Base mapping: /api/staff
+Class-level role requirement:
+  @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
+
+URL authorization:
+  /api/staff/** requires STAFF or ADMIN
+
+Configuration: src/main/java/com/campus/canteen/config/SecurityConfig.java:68-70
+It uses OrderService, MenuService, StaffService, and UserRepository.
+
+1. Get Order Queue
+Endpoint
+HTTP: GET
+URL: /api/staff/queue
+Method: getOrderQueue(...)
+Parameters
+@AuthenticationPrincipal User staffPrincipal
+No body or URL parameters
+Processing
+The controller reloads the staff user from UserRepository.findById(...), primarily to obtain the current counter assignment.
+
+javaLong counterId =
+    staff.getCounter() != null
+        ? staff.getCounter().getId()
+        : null;
+It calls:
+
+javaorderService.getStaffQueue(counterId)
+OrderService.getStaffQueue(...):
+
+Uses counter-specific orders when counterId exists.
+Uses all orders when it is null.
+Sorts newest orders first.
+Response
+httpHTTP 200 OK
+ApiResponse<List<Order>>
+2. Update Order Status
+Endpoint
+HTTP: PATCH
+URL: /api/staff/orders/{id}/status
+Method: updateOrderStatus(...)
+Example:
+
+httpPATCH /api/staff/orders/42/status
+Authorization: Bearer <jwt>
+Parameters
+@PathVariable Long id — order ID
+@RequestBody StatusUpdateRequest request
+StatusUpdateRequest is in src/main/java/com/campus/canteen/dto/StatusUpdateRequest.java:
+
+json{
+  "status": "PREPARING",
+  "cancelReason": null
+}
+Fields:
+
+status: OrderStatus
+cancelReason: String
+Service Call
+javaOrder updated = orderService.updateOrderStatus(
+    id,
+    request.getStatus(),
+    request.getCancelReason()
+);
+OrderService.updateOrderStatus(...):
+
+Rejects cancelled or already-collected orders.
+Restores stock when changing status to CANCELLED.
+Updates updatedAt.
+Saves the order.
+Response
+Success:
+
+httpHTTP 200 OK
+ApiResponse<Order>
+Message:
+
+textOrder status updated to <status>
+Failures—including invalid state changes and missing orders—return HTTP 400 with the exception message.
+
+3. Get Staff Counter Menu
+Endpoint
+HTTP: GET
+URL: /api/staff/menu
+Method: getCounterMenuItems(...)
+Parameters
+@AuthenticationPrincipal User staffPrincipal
+No body or URL parameters
+Processing
+The controller reloads the staff user and extracts its counter ID:
+
+Counter staff receive only MenuService.getItemsByCounter(counterId).
+A staff or admin with no counter receives MenuService.getAllMenuItems().
+Response
+httpHTTP 200 OK
+ApiResponse<List<MenuItem>>
+The menu is defined by src/main/java/com/campus/canteen/service/MenuService.java.
+
+4. Update Menu Stock
+Endpoint
+HTTP: PATCH
+URL: /api/staff/menu/{id}/stock
+Method: updateStock(...)
+Example:
+
+httpPATCH /api/staff/menu/12/stock
+Authorization: Bearer <jwt>
+Parameters
+@PathVariable Long id — menu item ID
+@RequestBody StockUpdateRequest request
+StockUpdateRequest is in src/main/java/com/campus/canteen/dto/StockUpdateRequest.java:
+
+json{
+  "stockQuantity": 25,
+  "available": true
+}
+Fields:
+
+stockQuantity: Integer
+available: Boolean
+Service Call
+javaMenuItem updated =
+    menuService.updateStockAndAvailability(id, request);
+MenuService.updateStockAndAvailability(...):
+
+Loads the menu item.
+Rejects negative stock quantities.
+Updates stock and availability.
+Saves the item.
+Response
+Success:
+
+httpHTTP 200 OK
+ApiResponse<MenuItem>
+Message:
+
+textStock and availability updated successfully
+Missing items or invalid stock values return HTTP 400 with the service exception message.
+
+5. Get Counter Statistics
+Endpoint
+HTTP: GET
+URL: /api/staff/statistics
+Method: getCounterStatistics(...)
+Parameters
+@AuthenticationPrincipal User staffPrincipal
+No body or URL parameters
+Service Call
+javaMap<String, Object> stats =
+    staffService.getCounterStatistics(staffPrincipal);
+StaffService.getCounterStatistics(...) reloads the user and requires a non-null counter assignment.
+
+It calculates counter-specific:
+
+Total, completed, active, and cancelled orders
+Revenue
+Units sold
+Per-item sales and stock statistics
+Response
+Success:
+
+httpHTTP 200 OK
+ApiResponse<Map<String,Object>>
+If the staff user has no assigned counter or another service exception occurs, the controller returns HTTP 400 with the exception message.
+
+Authentication and Error Handling
+All five endpoints have:
+
+JWT authentication
+STAFF or ADMIN role authorization
+@AuthenticationPrincipal where the current user is needed
+Missing authentication is handled by SecurityConfig with HTTP 401. An authenticated user with an unauthorized role receives HTTP 403.
+
+Methods that update or calculate data catch exceptions and generally return HTTP 400. getOrderQueue() and getCounterMenuItems() do not catch exceptions locally, so exceptions from their service or repository calls propagate to global exception handling.
+
+21s · 7.7k tokens · 8 tools

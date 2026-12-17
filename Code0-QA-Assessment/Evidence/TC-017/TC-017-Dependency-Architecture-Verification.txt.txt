@@ -1,0 +1,253 @@
+Controller-to-Service Dependencies
+AuthController
+File: src/main/java/com/campus/canteen/controller/AuthController.java:20-23
+
+Constructor:
+
+javapublic AuthController(AuthService authService)
+It depends on AuthService for registration and login.
+
+MenuController
+File: src/main/java/com/campus/canteen/controller/MenuController.java:19-27
+
+Constructor:
+
+javapublic MenuController(
+    MenuService menuService,
+    CategoryRepository categoryRepository,
+    CounterRepository counterRepository)
+It combines MenuService with direct repository access for public category and counter lists.
+
+StudentOrderController
+File: src/main/java/com/campus/canteen/controller/StudentOrderController.java:20-24
+
+Constructor:
+
+javapublic StudentOrderController(OrderService orderService)
+It depends only on OrderService.
+
+PaymentController
+File: src/main/java/com/campus/canteen/controller/PaymentController.java:16-20
+
+Constructor:
+
+javapublic PaymentController(PaymentService paymentService)
+It delegates all payment operations to PaymentService.
+
+PickupSlotController
+File: src/main/java/com/campus/canteen/controller/PickupSlotController.java:18-22
+
+Constructor:
+
+javapublic PickupSlotController(PickupSlotService pickupSlotService)
+It depends only on PickupSlotService.
+
+StaffController
+File: src/main/java/com/campus/canteen/controller/StaffController.java:26-39
+
+Constructor:
+
+javapublic StaffController(
+    OrderService orderService,
+    MenuService menuService,
+    StaffService staffService,
+    UserRepository userRepository)
+It combines order, menu, staff-statistics, and direct user lookup dependencies.
+
+AdminController
+File: src/main/java/com/campus/canteen/controller/AdminController.java:24-30
+
+Constructor:
+
+javapublic AdminController(
+    AdminService adminService,
+    MenuService menuService)
+It uses AdminService for administrative configuration/reports and MenuService for menu operations.
+
+Service-to-Repository and Service Dependencies
+AuthService
+File: src/main/java/com/campus/canteen/service/AuthService.java:18-27
+
+Dependencies:
+
+UserRepository
+PasswordEncoder
+JwtTokenProvider
+Methods:
+
+register(...) uses UserRepository.existsByEmail(...) and save(...).
+login(...) uses UserRepository.findByEmail(...).
+Password verification uses PasswordEncoder.matches(...).
+Token creation uses JwtTokenProvider.generateToken(...).
+It does not depend on another business service.
+
+OrderService
+File: src/main/java/com/campus/canteen/service/OrderService.java:19-29
+
+Dependencies:
+
+OrderRepository
+MenuItemRepository
+PickupSlotRepository
+Methods:
+
+placePreOrder(...) uses PickupSlotRepository.findById(...), OrderRepository.countActiveOrdersForSlot(...), MenuItemRepository.findById(...), save(...), and OrderRepository.save(...).
+getStudentOrders(...) uses OrderRepository.findByStudentIdOrderByCreatedAtDesc(...).
+getOrderById(...) uses OrderRepository.findById(...).
+getStaffQueue(...) uses counter and all-order queries.
+Cancellation/status methods use MenuItemRepository.save(...) and OrderRepository.save(...).
+No other service is injected into OrderService.
+
+MenuService
+File: src/main/java/com/campus/canteen/service/MenuService.java:20-32
+
+Dependencies:
+
+MenuItemRepository
+CategoryRepository
+CounterRepository
+OrderItemRepository
+It handles public menu lookup, menu CRUD, stock updates, activation, and safe deletion.
+
+It does not depend directly on OrderService or AdminService.
+
+PickupSlotService
+File: src/main/java/com/campus/canteen/service/PickupSlotService.java:16-20
+
+Dependencies:
+
+PickupSlotRepository
+OrderRepository
+It combines slot CRUD with OrderRepository.countActiveOrdersForSlot(...) to calculate capacity usage.
+
+It does not depend on OrderService.
+
+PaymentService
+File: src/main/java/com/campus/canteen/service/PaymentService.java:33-47
+
+Dependencies:
+
+PaymentRepository
+OrderService
+Java HttpClient
+Jackson ObjectMapper
+Cross-service relationship:
+
+createPaymentIntent(...) calls OrderService.getOrderById(...).
+confirmPayment(...) calls OrderService.getOrderById(...).
+Payment failure calls OrderService.cancelAndReleaseOrder(...).
+Webhook failure also calls cancelAndReleaseOrder(...).
+Payment persistence remains through PaymentRepository.save(...) and findByOrderId(...).
+
+StaffService
+File: src/main/java/com/campus/canteen/service/StaffService.java:20-29
+
+Dependencies:
+
+OrderRepository
+UserRepository
+MenuItemRepository
+It uses OrderRepository.findOrdersByCounterId(...), MenuItemRepository.findByCounterId(...), and UserRepository.findById(...) to calculate staff-counter statistics.
+
+It does not inject OrderService.
+
+AdminService
+File: src/main/java/com/campus/canteen/service/AdminService.java:19-30
+
+Dependencies:
+
+CounterRepository
+CategoryRepository
+OrderRepository
+PaymentRepository
+It uses:
+
+Counter/category repositories for CRUD.
+OrderRepository.findOrdersBetweenDates(...) for reports.
+PaymentRepository for payment-related reporting data.
+It does not depend on MenuService or OrderService.
+
+Cross-Service Relationship Summary
+textAuthController → AuthService → UserRepository
+                              PasswordEncoder
+                              JwtTokenProvider
+
+MenuController → MenuService → MenuItemRepository
+                             CategoryRepository
+                             CounterRepository
+                             OrderItemRepository
+              → CategoryRepository
+              → CounterRepository
+
+StudentOrderController → OrderService → OrderRepository
+                                      MenuItemRepository
+                                      PickupSlotRepository
+
+PickupSlotController → PickupSlotService → PickupSlotRepository
+                                          OrderRepository
+
+StaffController → OrderService → [order/menu/slot repositories]
+                → MenuService → [menu/category/counter/order-item repositories]
+                → StaffService → [order/user/menu repositories]
+                → UserRepository
+
+AdminController → AdminService → [counter/category/order/payment repositories]
+                → MenuService → [menu/category/counter/order-item repositories]
+
+PaymentController → PaymentService → PaymentRepository
+                                   OrderService
+                                   Stripe HTTP API
+Security Dependencies
+JwtAuthenticationFilter
+
+src/main/java/com/campus/canteen/config/JwtAuthenticationFilter.java:27
+
+Constructor dependencies:
+
+JwtTokenProvider
+UserRepository
+It uses the token provider to validate tokens and UserRepository to reload the authenticated user.
+
+SecurityConfig
+
+src/main/java/com/campus/canteen/config/SecurityConfig.java:31
+
+Constructor dependency:
+
+JwtAuthenticationFilter
+It also creates:
+
+PasswordEncoder
+AuthenticationManager
+SecurityFilterChain
+CORS configuration
+Startup Dependency
+DataInitializer
+
+src/main/java/com/campus/canteen/config/DataInitializer.java:29-43
+
+Constructor dependencies:
+
+UserRepository
+CounterRepository
+CategoryRepository
+MenuItemRepository
+PickupSlotRepository
+OrderRepository
+PaymentRepository
+PasswordEncoder
+This component seeds the database after startup and does not route business operations through the other services.
+
+Main Architectural Boundary
+The project follows a layered dependency direction:
+
+textControllers
+    ↓
+Services
+    ↓
+Repositories / external APIs
+    ↓
+JPA entities / MySQL
+The only substantial service-to-service edge is PaymentService → OrderService. Most other services access repositories directly, even for closely related domains such as staff statistics and slot capacity.
+
+28s · 10.0k tokens · 16 tools

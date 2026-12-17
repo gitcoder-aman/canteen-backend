@@ -1,0 +1,43 @@
+Suppose I tell you that failed payment permanently deletes the order from the database. Verify whether this statement is correct using the actual project source. Identify the exact methods and repository operations that support your conclusion. Do not accept my statement without verification. Do not modify any files.
+I’m verifying cancellation versus deletion operations directly in OrderService and PaymentService.
+
+
+Ran view · 3 calls
+
+Ran rg
+(
+Thought for 1s
+That statement is incorrect.
+
+A failed payment does not permanently delete the order.
+
+Exact cancellation operations
+PaymentService.confirmPayment() saves a failed payment:
+
+javaPayment payment =
+    new Payment(order, ref, method, "FAILED", order.getTotalAmount());
+Payment saved = paymentRepository.save(payment);
+It then calls:
+
+javaorderService.cancelAndReleaseOrder(
+    order,
+    "Online payment declined by card issuer through Stripe."
+);
+PaymentService.handleWebhook() similarly calls cancelAndReleaseOrder(...) for payment_intent.payment_failed.
+
+Order status change
+OrderService.cancelAndReleaseOrder(...) performs:
+
+javaorder.setStatus(OrderStatus.CANCELLED);
+order.setCancelReason(reason);
+order.setUpdatedAt(LocalDateTime.now());
+orderRepository.save(order);
+The repository operation is save(...), inherited from JpaRepository<Order, Long>. It updates the existing order record.
+
+It does not call delete(...), deleteById(...), or remove the entity.
+
+A repository-wide search found only one delete(item) operation, in MenuService.deleteOrDeactivateMenuItem(...) for deleting a menu item. No order deletion operation exists in the order-payment cancellation flow.
+
+Therefore, a failed payment leaves the Order present with status CANCELLED and also preserves a Payment record with status FAILED in the simulated confirmation flow.
+
+9s · 5.7k tokens · 4 tools

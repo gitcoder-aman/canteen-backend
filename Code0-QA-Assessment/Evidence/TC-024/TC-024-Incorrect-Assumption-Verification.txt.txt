@@ -1,0 +1,34 @@
+No. MenuService does not directly call OrderService or any order-cancellation method.
+
+Actual Dependencies
+The constructor in src/main/java/com/campus/canteen/service/MenuService.java:25-32 injects:
+
+MenuItemRepository
+CategoryRepository
+CounterRepository
+OrderItemRepository
+It has no OrderService field or constructor parameter.
+
+Actual Deletion Method
+AdminController.deleteMenuItem(...) calls:
+
+javamenuService.deleteOrDeactivateMenuItem(id)
+Then MenuService.deleteOrDeactivateMenuItem(...):
+
+Calls getMenuItemById(id).
+Calls orderItemRepository.existsByMenuItemId(id).
+If linked to an order:
+Sets active=false
+Sets available=false
+Calls menuItemRepository.save(item)
+If not linked:
+Calls menuItemRepository.delete(item)
+No call appears to:
+
+OrderService.cancelAndReleaseOrder(...)
+OrderService.updateOrderStatus(...)
+OrderRepository
+PaymentService
+The existsByMenuItemId(...) lookup only decides whether the item is safely deactivated or permanently deleted. It does not find or modify existing orders or cancel them.
+
+14s · 4.6k tokens · 5 tools

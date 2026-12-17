@@ -1,0 +1,105 @@
+OrderRepository is in src/main/java/com/campus/canteen/repository/OrderRepository.java.
+
+It extends JpaRepository<Order, Long>, so it combines:
+
+Derived query methods inferred from method names
+JPQL custom @Query methods
+Standard inherited JpaRepository methods
+Custom Repository Methods
+findByStudentIdOrderByCreatedAtDesc(Long studentId)
+Type: Derived Spring Data query method  
+Returns: All orders belonging to a student, newest first.
+
+It is used by:
+
+OrderService.getStudentOrders(...)
+src/main/java/com/campus/canteen/service/OrderService.java:108-110
+Ultimately called by StudentOrderController.getMyOrders() at StudentOrderController.java:40-44.
+findAllByOrderByCreatedAtDesc()
+Type: Derived query method  
+Returns: Every order, newest first.
+
+It is used by:
+
+OrderService.getStaffQueue(Long counterId) when the counter ID is null
+src/main/java/com/campus/canteen/service/OrderService.java:121-123
+This provides the all-counters queue for an admin or staff user without an assigned counter.
+
+findByOrderNumber(String orderNumber)
+Type: Derived query method  
+Returns: Optional<Order> matching the human-readable order number.
+
+It is used by:
+
+DataInitializer.createSeedOrder(...)
+src/main/java/com/campus/canteen/config/DataInitializer.java:215
+It prevents duplicate seed orders before saving sample data.
+countActiveOrdersForSlot(Long slotId)
+Type: Explicit JPQL @Query
+
+javaSELECT COUNT(o)
+FROM Order o
+WHERE o.pickupSlot.id = :slotId
+  AND o.status != 'CANCELLED'
+Returns: Number of non-cancelled orders associated with the slot.
+
+Used in:
+
+OrderService.placePreOrder(...)
+src/main/java/com/campus/canteen/service/OrderService.java:48
+Rejects placement if the count reaches the slot capacity.
+PickupSlotService.getAvailableSlots()
+src/main/java/com/campus/canteen/service/PickupSlotService.java:29
+PickupSlotService.getAllSlots()
+src/main/java/com/campus/canteen/service/PickupSlotService.java:52
+PickupSlotService.updateSlot(...)
+src/main/java/com/campus/canteen/service/PickupSlotService.java:102
+Prevents reducing capacity below the current booked count.
+findOrdersByCounterId(Long counterId)
+Type: Explicit JPQL @Query
+
+javaSELECT DISTINCT o
+FROM Order o
+JOIN o.items i
+WHERE i.menuItem.counter.id = :counterId
+Returns: Distinct orders that contain at least one menu item belonging to the specified counter.
+
+Used in:
+
+OrderService.getStaffQueue(...)
+src/main/java/com/campus/canteen/service/OrderService.java:120
+StaffService.getCounterStatistics(User staff)
+src/main/java/com/campus/canteen/service/StaffService.java:41
+Produces counter-specific order and revenue statistics.
+findOrdersBetweenDates(LocalDateTime startDate, LocalDateTime endDate)
+Type: Explicit JPQL @Query
+
+javaSELECT o
+FROM Order o
+WHERE o.createdAt >= :startDate
+  AND o.createdAt <= :endDate
+ORDER BY o.createdAt DESC
+Returns: Orders created in the specified range, newest first.
+
+It is used by:
+
+AdminService.getReportsAndStatistics(...)
+src/main/java/com/campus/canteen/service/AdminService.java:120
+AdminService then optionally filters those orders in memory by counter and category.
+
+Inherited JpaRepository Methods
+The following are inherited from JpaRepository<Order, Long> rather than declared in OrderRepository:
+
+findById(Long id)
+Used by OrderService.getOrderById(...) at OrderService.java:113.
+save(Order order)
+Used when placing orders at OrderService.java:105.
+Used when changing or cancelling orders at OrderService.java:148 and 158.
+Used for sample-order seeding at DataInitializer.java:235.
+count()
+Used by DataInitializer.run(...) at DataInitializer.java:146 to decide whether sample orders need seeding.
+findAll()
+Available through JpaRepository, although the project primarily uses findAllByOrderByCreatedAtDesc() for ordering.
+Spring Data JPA provides implementations for these inherited methods at runtime; no SQL or JPQL is written for them in OrderRepository.java.
+
+18s · 9.8k tokens · 10 tools

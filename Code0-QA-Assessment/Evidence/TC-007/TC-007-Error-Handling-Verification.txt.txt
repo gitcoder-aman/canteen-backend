@@ -1,0 +1,57 @@
+All cases originate in src/main/java/com/campus/canteen/service/OrderService.java:31-106.
+
+Case	Exception and message	Controller handling
+Missing or nonexistent pickup slot ID	IllegalArgumentException: "Please select a pickup time slot" if pickupSlotId is null; "Selected pickup slot does not exist" if lookup finds no slot	HTTP 400 Bad Request via ApiResponse.error(...)
+Inactive pickup slot	IllegalStateException: "Selected pickup slot is no longer active. Please choose another slot."	HTTP 400 Bad Request
+Null or empty order items	IllegalArgumentException: "Cart cannot be empty. Please select food items."	HTTP 400 Bad Request
+No valid positive-quantity items	IllegalArgumentException: "No valid items in the order"	HTTP 400 Bad Request
+Insufficient stock	IllegalStateException: "Only X units available for 'Item Name'. Please adjust quantity."	HTTP 400 Bad Request
+Missing or Invalid Pickup Slot
+At OrderService.java:32-34:
+
+javaif (request.getPickupSlotId() == null) {
+    throw new IllegalArgumentException("Please select a pickup time slot");
+}
+For a non-null ID that does not exist, PickupSlotRepository.findById(...) throws through orElseThrow(...) at OrderService.java:41-42:
+
+java.orElseThrow(() ->
+    new IllegalArgumentException("Selected pickup slot does not exist"));
+Inactive Pickup Slot
+At OrderService.java:44-46:
+
+javaif (!slot.isActive()) {
+    throw new IllegalStateException(
+        "Selected pickup slot is no longer active. Please choose another slot.");
+}
+Empty Order Items
+At OrderService.java:35-37:
+
+javaif (request.getItems() == null || request.getItems().isEmpty()) {
+    throw new IllegalArgumentException(
+        "Cart cannot be empty. Please select food items.");
+}
+If the list exists but contains no positive quantities, the loop skips those entries and OrderService.java:102-103 throws:
+
+javathrow new IllegalArgumentException("No valid items in the order");
+Insufficient Stock
+At OrderService.java:82-86:
+
+javaif (menuItem.getStockQuantity() < itemReq.getQuantity()) {
+    throw new IllegalStateException(
+        "Only " + menuItem.getStockQuantity() + " units available for '" +
+        menuItem.getName() + "'. Please adjust quantity.");
+}
+No stock decrement or order save occurs for this item. Because placePreOrder() is @Transactional, runtime exceptions also roll back stock changes made while processing earlier items.
+
+Controller Handling
+StudentOrderController.placeOrder() is at src/main/java/com/campus/canteen/controller/StudentOrderController.java:26-38.
+
+It catches:
+
+javacatch (IllegalArgumentException | IllegalStateException e)
+and returns:
+
+javaResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()))
+Thus the exact service message is returned as the API error message with HTTP status 400. Other unexpected exceptions are caught separately and return HTTP 500.
+
+15s · 1.5k tokens

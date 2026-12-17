@@ -1,0 +1,128 @@
+Relationship Diagram
+textUser ──Many-to-One── Counter
+Order ──Many-to-One── User
+Order ──Many-to-One── PickupSlot
+Order ──One-to-Many── OrderItem
+OrderItem ──Many-to-One── MenuItem
+MenuItem ──Many-to-One── Category
+MenuItem ──Many-to-One── Counter
+Payment ──One-to-One── Order
+User and Counter
+User in src/main/java/com/campus/canteen/entity/User.java:28-30:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "counter_id")
+private Counter counter;
+Relationship: Many users can belong to one counter.
+Owning side: User, because it contains counter_id.
+Fetch: Eager.
+Cardinality: counter_id is nullable, so students and admins do not require a counter; staff users do.
+Counter has no inverse collection of users.
+Order and User
+Order in src/main/java/com/campus/canteen/entity/Order.java:18-20:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "student_id", nullable = false)
+private User student;
+Relationship: Many orders can belong to one student.
+Owning side: Order, through student_id.
+Fetch: Eager.
+Nullable: No, every order requires a student.
+User does not contain an inverse orders collection.
+Order and PickupSlot
+Order.java:22-24:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "pickup_slot_id", nullable = false)
+private PickupSlot pickupSlot;
+Relationship: Many orders can use one pickup slot.
+Owning side: Order, through pickup_slot_id.
+Fetch: Eager.
+Nullable: No.
+PickupSlot has no inverse order collection.
+Order and OrderItem
+Order.java:38-39:
+
+java@OneToMany(mappedBy = "order",
+           cascade = CascadeType.ALL,
+           orphanRemoval = true,
+           fetch = FetchType.EAGER)
+private List<OrderItem> items = new ArrayList<>();
+This is the inverse, collection side.
+
+Relationship: One order has many order items.
+Owning side: OrderItem, which has the order_id foreign key.
+mappedBy: "order" refers to OrderItem.order.
+Cascade: CascadeType.ALL.
+Orphan removal: Removing an item from items removes it from the database.
+Fetch: Eager.
+OrderItem and Order
+OrderItem.java:14-16:
+
+java@JsonIgnore
+@ManyToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "order_id", nullable = false)
+private Order order;
+Relationship: Many order items belong to one order.
+Owning side: OrderItem, because it contains order_id.
+Fetch: Lazy.
+Nullable: No.
+@JsonIgnore prevents the order back-reference from creating JSON serialization cycles.
+OrderItem and MenuItem
+OrderItem.java:18-20:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "menu_item_id", nullable = false)
+private MenuItem menuItem;
+Relationship: Many order items can reference the same menu item.
+Owning side: OrderItem, through menu_item_id.
+Fetch: Eager.
+Nullable: No.
+MenuItem and Category
+MenuItem.java:22-24:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "category_id", nullable = false)
+private Category category;
+Relationship: Many menu items belong to one category.
+Owning side: MenuItem, through category_id.
+Fetch: Eager.
+Nullable: No.
+Category has no inverse menu-item collection.
+MenuItem and Counter
+MenuItem.java:26-28:
+
+java@ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "counter_id", nullable = false)
+private Counter counter;
+Relationship: Many menu items belong to one counter.
+Owning side: MenuItem, through counter_id.
+Fetch: Eager.
+Nullable: No.
+Counter has no inverse menu-item collection.
+Payment and Order
+Payment.java:13-15:
+
+java@OneToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "order_id", nullable = false)
+private Order order;
+Relationship: Each Payment points to one order.
+Owning side: Payment, because it contains order_id.
+Fetch: Eager.
+Nullable: No.
+Order has no inverse Payment field or mappedBy declaration.
+No cascade settings are present on Payment.order, Order.student, Order.pickupSlot, or any ManyToOne relationship. Payment persistence is therefore handled explicitly through PaymentRepository.save(...), not through cascading from Order.
+
+Cascade Summary
+Only Order.items declares cascade behavior:
+
+javacascade = CascadeType.ALL
+orphanRemoval = true
+That means:
+
+Saving an order can cascade to order items.
+Removing an order item from the order collection can delete it.
+The OrderItem.order annotation remains the actual database foreign-key owner.
+Category, Counter, MenuItem, PickupSlot, Payment, and User do not declare inverse collections or cascade mappings.
+
+20s · 9.5k tokens · 9 tools
